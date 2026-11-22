@@ -570,16 +570,18 @@ def check_and_post_race_week_reminder(season_year: int) -> int | None:
 def format_race_check_message(race: dict) -> str:
     """Race-day pre-session checklist for the admins building the iRacing
     session. The track, layout and lap count are the round's real
-    expected values (from IRACING_TRACK_BY_ROUND + the lap override), so
-    whoever's setting up can cross-check them; everything under "Session
-    timing" / "Session setup" is fixed league convention, hardcoded here
-    the same way format_race_week_message hardcodes its session times."""
+    expected values (from IRACING_TRACK_BY_ROUND + the lap override), and
+    the rain chance is the round's real value too (SIM_CONDITIONS_BY_ROUND);
+    everything else under "Session timing" / "Session setup" is fixed
+    league convention, hardcoded here the same way format_race_week_message
+    hardcodes its session times."""
     full_track = race.get("iracing_track") or "—"
     if " — " in full_track:
         track_name, track_layout = full_track.split(" — ", 1)
     else:
         track_name, track_layout = full_track, "—"
     laps = race.get("sim_laps")
+    rain_chance = race.get("sim_conditions") or "none"
 
     parts = [f"🛠️ **Admin Check — Round {race['round_number']}: {race['race_name']}**"]
     parts.append(
@@ -607,7 +609,7 @@ def format_race_check_message(race: dict) -> str:
     parts.append("☐ Standing start selected")
     parts.append("☐ Fast repairs: 2")
     parts.append("☐ Incidents: 17x before first penalty, then every 10x after")
-    parts.append("☐ Chance of rain: none")
+    parts.append(f"☐ Chance of rain: {rain_chance}")
     return "\n".join(parts)
 
 
