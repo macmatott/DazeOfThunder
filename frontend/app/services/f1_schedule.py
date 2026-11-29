@@ -63,7 +63,7 @@ SIM_CONDITIONS_BY_ROUND: dict[int, str] = {
     12: "No rain",
     13: "No rain",
     21: "6% rain",
-    22: "30% rain",
+    23: "30% rain",  # Swapped with round 22's original forecast when Lime Rock moved to round 22's slot
 }
 
 # Rounds whose league sim race was called off outright (not just unrun
@@ -128,8 +128,8 @@ SIM_LAPS_OVERRIDE_BY_ROUND: dict[int, int] = {
     16: 38,  # Motorsport Arena Oschersleben — Grand Prix
     17: 39,  # Virginia International Raceway — Full Course
     21: 27,  # Daytona International Speedway — Road Course
-    22: 28,  # Snetterton Circuit — 300
-    23: 48,  # Lime Rock Park — Chicanes
+    22: 52,  # Lime Rock Park — Chicanes (swapped in from round 23)
+    23: 28,  # Snetterton Circuit — 300 (swapped in from round 22)
 }
 
 
@@ -165,8 +165,8 @@ IRACING_TRACK_BY_ROUND: dict[int, str] = {
     19: "Autódromo Hermanos Rodríguez — Grand Prix",
     20: "Autódromo José Carlos Pace — Grand Prix",
     21: "Daytona International Speedway — Road Course",
-    22: "Snetterton Circuit — 300",
-    23: "Lime Rock Park — Chicanes",
+    22: "Lime Rock Park — Chicanes",  # Swapped with round 23, moved up to run tonight
+    23: "Snetterton Circuit — 300",  # Swapped with round 22
 }
 
 def _get_paid_track_names() -> set[str]:
