@@ -63,6 +63,7 @@ SIM_CONDITIONS_BY_ROUND: dict[int, str] = {
     12: "No rain",
     13: "No rain",
     21: "6% rain",
+    22: "100% rain",  # Lime Rock, tonight
     23: "30% rain",  # Swapped with round 22's original forecast when Lime Rock moved to round 22's slot
 }
 
