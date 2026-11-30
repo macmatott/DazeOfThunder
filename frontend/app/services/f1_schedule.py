@@ -129,7 +129,7 @@ SIM_LAPS_OVERRIDE_BY_ROUND: dict[int, int] = {
     16: 38,  # Motorsport Arena Oschersleben — Grand Prix
     17: 39,  # Virginia International Raceway — Full Course
     21: 27,  # Daytona International Speedway — Road Course
-    22: 52,  # Lime Rock Park — Chicanes (swapped in from round 23)
+    22: 40,  # Lime Rock Park — Chicanes (swapped in from round 23)
     23: 28,  # Snetterton Circuit — 300 (swapped in from round 22)
 }
 
