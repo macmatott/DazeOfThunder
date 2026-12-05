@@ -47,6 +47,7 @@ SIM_TEMPERATURE_BY_ROUND: dict[int, int] = {
     11: 71,
     12: 69,
     13: 84,
+    23: 66,  # World Wide Technology Raceway (Gateway)
 }
 SIM_CONDITIONS_BY_ROUND: dict[int, str] = {
     1: "No rain",
@@ -130,7 +131,7 @@ SIM_LAPS_OVERRIDE_BY_ROUND: dict[int, int] = {
     17: 39,  # Virginia International Raceway — Full Course
     21: 27,  # Daytona International Speedway — Road Course
     22: 40,  # Lime Rock Park — Chicanes (swapped in from round 23)
-    23: 28,  # Snetterton Circuit — 300 (swapped in from round 22)
+    23: 100,  # Worldwide Technology Raceway (Gateway)
 }
 
 
@@ -167,7 +168,7 @@ IRACING_TRACK_BY_ROUND: dict[int, str] = {
     20: "Autódromo José Carlos Pace — Grand Prix",
     21: "Daytona International Speedway — Road Course",
     22: "Lime Rock Park — Chicanes",  # Swapped with round 23, moved up to run tonight
-    23: "Snetterton Circuit — 300",  # Swapped with round 22
+    23: "Worldwide Technology Raceway (Gateway)",
 }
 
 def _get_paid_track_names() -> set[str]:
