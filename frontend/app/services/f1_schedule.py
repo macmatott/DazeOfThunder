@@ -65,7 +65,7 @@ SIM_CONDITIONS_BY_ROUND: dict[int, str] = {
     13: "No rain",
     21: "6% rain",
     22: "100% rain",  # Lime Rock, tonight
-    23: "30% rain",  # Swapped with round 22's original forecast when Lime Rock moved to round 22's slot
+    23: "No rain",
 }
 
 # Rounds whose league sim race was called off outright (not just unrun
