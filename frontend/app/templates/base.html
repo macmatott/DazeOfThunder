@@ -94,7 +94,7 @@
                 <a href="/admin">Admin</a>
               {% endif %}
             {% else %}
-              <form method="post" action="/auth/join">
+              <form method="post" action="/auth/signup">
                 <button type="submit" class="nav-dropdown__signout">Sign Up for the League</button>
               </form>
             {% endif %}
@@ -104,7 +104,6 @@
           </div>
         </div>
       {% else %}
-        <a href="/auth/signup" class="nav-btn">Sign Up</a>
         <a href="/auth/login" class="nav-btn nav-btn--red">
           <svg class="nav-btn__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
@@ -131,8 +130,8 @@
       <div class="form-notice form-notice--error">{{ request.state.join_error }}</div>
     {% elif request.state.current_user and not request.state.current_user.participant_id %}
       <div class="form-notice form-notice--info">
-        <div>You're signed in but haven't joined the league yet.</div>
-        <form method="post" action="/auth/join">
+        <div>You're signed in with Discord but haven't joined the league yet.</div>
+        <form method="post" action="/auth/signup">
           <button type="submit" class="form-submit">Sign Up for the League</button>
         </form>
       </div>

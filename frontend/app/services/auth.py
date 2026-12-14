@@ -1,23 +1,25 @@
 """
-Email+password sign-in via Supabase Auth. Discord OAuth was the original
-identity system (server-side PKCE flow — this site is server-rendered
-with an explicit no-hand-written-JS convention, and Supabase's normal
-browser flow expects a JS SDK to read tokens back from a URL fragment,
-which doesn't fit here) but has been fully cut over and removed.
+Discord sign-in via Supabase Auth — server-side PKCE flow, no client-side
+JS SDK (the site is server-rendered with an explicit no-hand-written-JS
+convention; Supabase's normal browser flow expects a JS SDK to read tokens
+back from a URL fragment, which doesn't fit here).
 
-No PKCE dance needed for sign-up/sign-in themselves (credentials go
-straight to Supabase over HTTPS), but every call still uses a fresh,
-throwaway client rather than the shared public_client() singleton — that
-client is a process-wide singleton (see app/db/supabase_client.py), and
-saving a session onto it would leak one visitor's session into every
-other visitor's anonymous reads.
+We build the /authorize URL ourselves with a PKCE code_challenge and hand
+the browser a plain redirect; the ?code=... callback is exchanged for a
+session entirely server-side. The code_verifier is *not* left in the
+Supabase client's own storage (that client is a process-wide singleton —
+see app/db/supabase_client.py — so concurrent logins would race on it);
+it's passed through the caller's session cookie instead (see
+app/routers/auth.py).
 """
 
 from __future__ import annotations
 
 import asyncio
+from urllib.parse import urlencode
 
 from supabase import create_client
+from supabase_auth.helpers import generate_pkce_challenge, generate_pkce_verifier
 from supabase_auth.types import Session
 
 from app.config import settings
@@ -32,56 +34,29 @@ def derive_display_name(user_metadata: dict) -> str:
     )
 
 
-def sign_up_with_email(email: str, password: str) -> Session | None:
-    """Returns None if the Supabase project has "Confirm email" turned on
-    — Supabase creates the user but withholds a session until they click
-    the confirmation link, so the caller has to handle that case (show a
-    "check your email" notice instead of logging them straight in)."""
+def build_authorize_url(redirect_to: str) -> tuple[str, str]:
+    verifier = generate_pkce_verifier()
+    challenge = generate_pkce_challenge(verifier)
+    params = {
+        "provider": "discord",
+        "redirect_to": redirect_to,
+        "code_challenge": challenge,
+        "code_challenge_method": "s256",
+    }
+    url = f"{settings.supabase_url}/auth/v1/authorize?{urlencode(params)}"
+    return url, verifier
+
+
+def exchange_code(code: str, code_verifier: str) -> Session:
+    # A fresh, throwaway client — not the cached public_client() singleton.
+    # exchange_code_for_session() saves the resulting session onto the
+    # client's own internal storage; reusing the shared singleton would
+    # leak this user's session into every other visitor's anonymous reads.
     client = create_client(settings.supabase_url, settings.supabase_anon_key)
-    response = client.auth.sign_up({"email": email, "password": password})
+    response = client.auth.exchange_code_for_session(
+        {"auth_code": code, "code_verifier": code_verifier}
+    )
     return response.session
-
-
-def sign_in_with_email(email: str, password: str) -> Session:
-    client = create_client(settings.supabase_url, settings.supabase_anon_key)
-    response = client.auth.sign_in_with_password({"email": email, "password": password})
-    return response.session
-
-
-def send_password_reset(email: str, redirect_to: str) -> None:
-    client = create_client(settings.supabase_url, settings.supabase_anon_key)
-    client.auth.reset_password_for_email(email, {"redirect_to": redirect_to})
-
-
-def verify_recovery_token(token_hash: str) -> Session:
-    """Redeems the token_hash a "forgot password" email link lands with —
-    see /auth/reset-password. Requires the Supabase project's recovery
-    email template to link to our own route with ?token_hash=...&type=
-    recovery rather than Supabase's hosted /verify redirect (which hands
-    tokens back as a URL fragment only a browser-side script can read)."""
-    client = create_client(settings.supabase_url, settings.supabase_anon_key)
-    response = client.auth.verify_otp({"token_hash": token_hash, "type": "recovery"})
-    return response.session
-
-
-def _update_session_user(access_token: str, refresh_token: str, attributes: dict) -> Session:
-    # Fresh throwaway client, same reasoning as exchange_code: set_session
-    # writes onto the client's own storage, and update_user reads the
-    # session back off of it. set_session() rotates access/refresh_token
-    # if the passed-in access_token had already expired — returning the
-    # full (possibly rotated) session, not just the user, so the caller
-    # can re-save valid tokens into the browser's cookie instead of
-    # leaving it holding ones Supabase may have already invalidated.
-    client = create_client(settings.supabase_url, settings.supabase_anon_key)
-    client.auth.set_session(access_token, refresh_token)
-    client.auth.update_user(attributes)
-    return client.auth.get_session()
-
-
-def set_new_password(access_token: str, refresh_token: str, password: str) -> Session:
-    """Forgot-password flow: finishes it once verify_recovery_token's
-    session has been redeemed (see /auth/reset-password)."""
-    return _update_session_user(access_token, refresh_token, {"password": password})
 
 
 def refresh_session(refresh_token: str) -> Session:

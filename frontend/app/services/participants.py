@@ -85,9 +85,7 @@ def count_active_participants() -> int:
     return result.count
 
 
-def get_or_create_participant(
-    auth_user_id: str, default_display_name: str, email: str | None = None
-) -> dict:
+def get_or_create_participant(auth_user_id: str, default_display_name: str) -> dict:
     existing = get_participant_by_auth_user_id(auth_user_id)
     if existing:
         return existing
@@ -97,7 +95,7 @@ def get_or_create_participant(
 
     client = admin_client()
     # New sign-ups land pending (is_active=False) until an admin approves
-    # them — anyone with an account can sign in, but that shouldn't
+    # them — anyone with a Discord account can sign in, but that shouldn't
     # instantly make them a full league participant.
     created = (
         client.table("participants")
@@ -105,7 +103,6 @@ def get_or_create_participant(
             {
                 "auth_user_id": auth_user_id,
                 "display_name": default_display_name,
-                "email": email,
                 "is_active": False,
             }
         )
