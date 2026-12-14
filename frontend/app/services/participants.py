@@ -19,6 +19,18 @@ ROLE_MEMBER = "member"
 # Owner is excluded — it's a permanent singleton, never settable through the UI.
 ASSIGNABLE_ROLES = {ROLE_ADMIN, ROLE_DOT_MEMBER, ROLE_MEMBER}
 
+# The 2027 roster is capped at 22 — public signup replaces the old
+# "11 friends on Discord" invite-only model, so something has to stop it
+# growing unbounded. Counts only approved (is_active) members: a pending
+# signup hasn't taken a roster spot yet, so it doesn't count against the
+# cap, and once 22 are active the signup form itself turns away new
+# sign-ups rather than piling up an unbounded pending queue behind it.
+MAX_ACTIVE_PARTICIPANTS = 22
+
+
+class LeagueFullError(Exception):
+    pass
+
 
 def participant_photo_url(display_name: str) -> str:
     """/static/img/drivers/league/<slug>.png — a separate directory from
@@ -62,14 +74,30 @@ def get_participant_by_auth_user_id(auth_user_id: str) -> dict | None:
     return result.data[0] if result.data else None
 
 
-def get_or_create_participant(auth_user_id: str, default_display_name: str) -> dict:
+def count_active_participants() -> int:
+    client = admin_client()
+    result = (
+        client.table("participants")
+        .select("id", count="exact")
+        .eq("is_active", True)
+        .execute()
+    )
+    return result.count
+
+
+def get_or_create_participant(
+    auth_user_id: str, default_display_name: str, email: str | None = None
+) -> dict:
     existing = get_participant_by_auth_user_id(auth_user_id)
     if existing:
         return existing
 
+    if count_active_participants() >= MAX_ACTIVE_PARTICIPANTS:
+        raise LeagueFullError(f"The league is full ({MAX_ACTIVE_PARTICIPANTS} members).")
+
     client = admin_client()
     # New sign-ups land pending (is_active=False) until an admin approves
-    # them — anyone with a Discord account can sign in, but that shouldn't
+    # them — anyone with an account can sign in, but that shouldn't
     # instantly make them a full league participant.
     created = (
         client.table("participants")
@@ -77,6 +105,7 @@ def get_or_create_participant(auth_user_id: str, default_display_name: str) -> d
             {
                 "auth_user_id": auth_user_id,
                 "display_name": default_display_name,
+                "email": email,
                 "is_active": False,
             }
         )
@@ -90,7 +119,7 @@ def list_pending_participants() -> list[dict]:
     client = admin_client()
     result = (
         client.table("participants")
-        .select("id, display_name, role, created_at")
+        .select("id, display_name, email, role, created_at")
         .eq("is_active", False)
         .order("created_at")
         .execute()
@@ -107,6 +136,16 @@ def approve_participant(participant_id: str) -> dict:
         .execute()
     )
     return updated.data[0]
+
+
+def decline_participant(participant_id: str) -> None:
+    """Rejects a pending signup — deletes the participants row outright
+    rather than some soft "declined" status, since public signup means
+    spam/duplicate/unwanted requests that aren't worth keeping around.
+    Leaves the underlying auth.users row alone; if they're a real person
+    who got declined by mistake, they can just sign up again."""
+    client = admin_client()
+    client.table("participants").delete().eq("id", participant_id).execute()
 
 
 def list_all_participants() -> list[dict]:

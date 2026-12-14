@@ -12,10 +12,18 @@
           <div></div>
           <div>
             <div class="tower__name">{{ participant.display_name }}{{ role_badge(participant.role) }}</div>
+            {% if participant.email %}
+              <div class="tower__meta">{{ participant.email }}</div>
+            {% endif %}
           </div>
-          <form method="post" action="/admin/members/{{ participant.id }}/approve">
-            <button type="submit" class="form-submit">Approve</button>
-          </form>
+          <div style="display: flex; gap: var(--space-2);">
+            <form method="post" action="/admin/members/{{ participant.id }}/approve">
+              <button type="submit" class="form-submit">Approve</button>
+            </form>
+            <form method="post" action="/admin/members/{{ participant.id }}/decline">
+              <button type="submit" class="form-submit form-submit--secondary">Decline</button>
+            </form>
+          </div>
         </div>
       {% endfor %}
     {% else %}

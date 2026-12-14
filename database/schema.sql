@@ -5,8 +5,7 @@
 -- - Raw results are immutable once imported; corrections supersede rather
 --   than mutate, so standings can always be recomputed from source data.
 -- - Every "points" table is a *derived* table, not hand-edited — if scoring
---   rules change, recompute from race_results / f1_race_results, don't
---   patch totals directly.
+--   rules change, recompute from race_results, don't patch totals directly.
 -- - Constructor pairing is intentionally NOT hard-coded to exactly 2
 --   members (league size is 11, which doesn't split evenly) — see the
 --   constructor_members join table below.
@@ -25,6 +24,15 @@ create table public.participants (
     role text not null default 'member'
         check (role in ('owner', 'admin', 'dot_member', 'member')),
     is_active boolean not null default true,
+
+    -- Mirrors auth.users.email so admin views (pending-approval list,
+    -- member roster) can show contact info without a service-role call
+    -- into auth.users. Nullable during the Discord-to-email migration
+    -- window: existing Discord-only members have none until they set
+    -- one up from /profile. Unique like iracing_cust_id — Postgres
+    -- treats multiple NULLs as distinct, so many not-yet-migrated rows
+    -- coexist fine.
+    email text unique,
 
     -- Stable iRacing identity — the key CSV rows are matched against.
     -- Nullable: a participant can exist before their iRacing account is linked.
@@ -169,40 +177,13 @@ create table public.sim_points_awarded (
 );
 
 -- ============================================================
--- F1 fantasy draft
+-- Driver Draft
 -- ============================================================
 
-create table public.f1_drivers (
-    id uuid primary key default gen_random_uuid(),
-    season_id uuid not null references public.seasons(id),
-    full_name text not null,
-    team_name text not null,
-    driver_number int,
-    is_reserve boolean not null default false,
-    is_active boolean not null default true,
-    unique (season_id, full_name)
-);
-
-comment on table public.f1_drivers is
-    'The draftable pool for a season. Deliberately not assumed to match '
-    'league size exactly — pool size vs. picks-needed is validated at '
-    'draft time, not hard-coded.';
-
-create table public.draft_picks (
-    id uuid primary key default gen_random_uuid(),
-    season_id uuid not null references public.seasons(id),
-    participant_id uuid not null references public.participants(id),
-    f1_driver_id uuid not null references public.f1_drivers(id),
-    pick_number int not null,           -- overall pick order, for draft history/replay
-    round_number int not null,
-    picked_at timestamptz not null default now(),
-    unique (season_id, f1_driver_id),   -- a driver can only be drafted once per season
-    unique (season_id, participant_id, round_number)
-);
-
--- Live draft session state — separate from draft_picks (the record of
--- completed picks) because whose turn it is gets *computed* from
--- draft_order + len(draft_picks), not stored redundantly.
+-- The admin-set draft order itself — no live picking anymore (see
+-- app/services/draft.py), so there's no picks table: the back half of
+-- draft_order becomes team captains for the Constructor Draft below,
+-- and that's the only thing this order is for.
 create table public.draft_state (
     id uuid primary key default gen_random_uuid(),
     season_id uuid not null unique references public.seasons(id),
@@ -211,42 +192,6 @@ create table public.draft_state (
     total_rounds int not null default 2,
     launched_at timestamptz,
     launched_by uuid references public.participants(id)
-);
-
--- Real-world F1 race results, feeding fantasy scoring. Data source TBD
--- (Jolpica-F1 API is the free Ergast-compatible option) — this table is
--- the adapter boundary: however results arrive, they land here in a
--- consistent shape before fantasy scoring touches them.
-create table public.f1_race_results (
-    id uuid primary key default gen_random_uuid(),
-    season_id uuid not null references public.seasons(id),
-    round_number int not null,
-    race_name text not null,
-    is_sprint boolean not null default false,
-    f1_driver_id uuid not null references public.f1_drivers(id),
-    finish_position int,
-    status text,                        -- Finished / DNF / DSQ / etc.
-    points numeric,                     -- official F1 points for this result
-    fastest_lap boolean not null default false,
-    car_number int,
-    start_position int,                 -- Jolpica's grid position
-    interval text,                      -- winner's total race time, or "+M:SS.mmm" gap for the rest
-    laps int,                           -- laps completed
-    fastest_lap_time text,
-    fastest_lap_number int,
-    imported_at timestamptz not null default now(),
-    unique (season_id, round_number, is_sprint, f1_driver_id)
-);
-
-create table public.fantasy_points_awarded (
-    id uuid primary key default gen_random_uuid(),
-    season_id uuid not null references public.seasons(id),
-    participant_id uuid not null references public.participants(id),
-    round_number int not null,
-    points numeric not null,
-    scoring_rule_version text not null,
-    calculated_at timestamptz not null default now(),
-    unique (season_id, participant_id, round_number)
 );
 
 -- ============================================================
@@ -425,7 +370,7 @@ create table public.race_check_reminder_notifications (
 create table public.scoring_rules (
     id uuid primary key default gen_random_uuid(),
     season_id uuid not null references public.seasons(id),
-    rule_type text not null,            -- 'sim_racing' | 'fantasy_f1'
+    rule_type text not null,            -- 'sim_racing'
     version text not null,
     position int not null,
     points numeric not null,
@@ -442,11 +387,7 @@ alter table public.seasons enable row level security;
 alter table public.race_events enable row level security;
 alter table public.race_results enable row level security;
 alter table public.sim_points_awarded enable row level security;
-alter table public.f1_drivers enable row level security;
-alter table public.draft_picks enable row level security;
 alter table public.draft_state enable row level security;
-alter table public.f1_race_results enable row level security;
-alter table public.fantasy_points_awarded enable row level security;
 alter table public.constructors enable row level security;
 alter table public.constructor_members enable row level security;
 alter table public.constructor_draft_state enable row level security;
@@ -464,13 +405,10 @@ alter table public.race_check_reminder_notifications enable row level security;
 -- (safe default = no access) so nothing is accidentally exposed before
 -- policies are written.
 --
--- Exception: seasons/f1_drivers/f1_race_results/iracing_tracks are public
--- reference data (race results, not accounts or picks) that the
--- public-facing site reads directly via the anon key — opened up
--- read-only below. Everything else stays fully closed until the
--- public/private split is decided.
+-- Exception: seasons/iracing_tracks are public reference data (not
+-- accounts or picks) that the public-facing site reads directly via
+-- the anon key — opened up read-only below. Everything else stays
+-- fully closed until the public/private split is decided.
 
 create policy "Public read access" on public.seasons for select using (true);
-create policy "Public read access" on public.f1_drivers for select using (true);
-create policy "Public read access" on public.f1_race_results for select using (true);
 create policy "Public read access" on public.iracing_tracks for select using (true);

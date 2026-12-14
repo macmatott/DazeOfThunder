@@ -1,26 +1,21 @@
 """
-Formula Fantasy standings — 4 championships, all derived from
-sim_points_awarded/fantasy_points_awarded rather than a materialized
-view (see /docs/architecture.md on avoiding premature optimization
-here). Reads go through admin_client(): participants/sim_points_awarded/
-fantasy_points_awarded have RLS enabled with no read policies (only
-seasons/f1_drivers/f1_race_results are publicly readable), so
-public_client() would silently return empty results here regardless of
-data — same reasoning every other service module already uses
-admin_client() for.
+League standings — Drivers' and Constructors' Championships, both
+derived from sim_points_awarded rather than a materialized view (see
+/docs/architecture.md on avoiding premature optimization here). Reads
+go through admin_client(): participants/sim_points_awarded have RLS
+enabled with no read policies, so public_client() would silently return
+empty results here regardless of data — same reasoning every other
+service module already uses admin_client() for.
 
-NOTE: Overall/Constructors' Championship weighting (direct addition vs.
+NOTE: Constructors' Championship weighting (direct addition vs.
 normalized/percentage-based) is still an open question — this currently
 does direct addition as a placeholder.
 
 HALF-SEASON BEST-9-OF-12 (league decision, in effect for the current
 half-season only — see HALF_SEASON_SIM_ROUNDS below): every Sim Racing
-total on the site — Drivers', Constructors', and the Sim half of
-Overall — counts only each participant's best HALF_SEASON_BEST_N
-results within that round window, live-recomputed every week rather
-than settled once at the end. Fantasy F1 scoring is untouched by this;
-scheduling conflicts are a Sim Racing (attendance) problem, not a
-Fantasy (drafted real-world driver) one.
+total on the site — Drivers' and Constructors' — counts only each
+participant's best HALF_SEASON_BEST_N results within that round window,
+live-recomputed every week rather than settled once at the end.
 """
 
 import math
@@ -31,18 +26,14 @@ from app.services.constructor_draft import get_pairs
 from app.services.draft import get_season_id
 from app.services.f1_schedule import get_sim_session_details_by_round, list_seasons_with_sim_results
 
-STANDINGS_TABS = {"overall", "fantasy", "sim", "constructors"}
+STANDINGS_TABS = {"sim", "constructors"}
 
 TAB_LABELS = {
-    "overall": "Overall Championship",
-    "fantasy": "Fantasy Championship",
     "sim": "Drivers' Championship",
     "constructors": "Constructors' Championship",
 }
 
 TAB_EMPTY_COPY = {
-    "overall": "No points scored yet — check back once the season gets underway.",
-    "fantasy": "No Fantasy F1 points scored yet — check back once real races start.",
     "sim": "No Sim Racing points scored yet — check back once iRacing events start.",
     "constructors": "Teams haven't been paired yet — check back once the Constructor draft happens.",
 }
@@ -90,16 +81,6 @@ def _get_participants(client) -> dict[str, dict]:
     return {p["id"]: p for p in participants.data}
 
 
-def _sum_points(rows_by_source: list[list[dict]]) -> dict[str, float]:
-    """Sums points across however many raw point-row lists are given (each
-    row has participant_id, points), one participant_id per output key."""
-    totals: dict[str, float] = defaultdict(float)
-    for rows in rows_by_source:
-        for row in rows:
-            totals[row["participant_id"]] += row["points"]
-    return totals
-
-
 def _rows_from_totals(totals: dict[str, float], participants: dict[str, dict]) -> list[dict]:
     unknown = {"display_name": "Unknown", "role": "member", "car_number": None}
     standings = [
@@ -114,49 +95,6 @@ def _rows_from_totals(totals: dict[str, float], participants: dict[str, dict]) -
     ]
     standings.sort(key=lambda row: row["points"], reverse=True)
     return standings
-
-
-def _build_standings(rows_by_source: list[list[dict]], participants: dict[str, dict]) -> list[dict]:
-    return _rows_from_totals(_sum_points(rows_by_source), participants)
-
-
-def get_formula_fantasy_standings(season_id: str | None = None) -> list[dict]:
-    """
-    Overall Championship — half-season best-9-of-12 Sim Racing total (see
-    HALF_SEASON_SIM_ROUNDS) plus full-season Fantasy F1 points combined.
-    Returns [{"display_name": ..., "role": ..., "points": ...}, ...]
-    sorted descending. Empty list if there's no season yet or nothing
-    has been scored.
-    """
-    client = admin_client()
-    participants = _get_participants(client)
-
-    fantasy_query = client.table("fantasy_points_awarded").select("participant_id, points")
-    if season_id:
-        fantasy_query = fantasy_query.eq("season_id", season_id)
-
-    sim_breakdown, _ = get_sim_breakdown_by_participant(season_id)
-    fantasy_totals = _sum_points([fantasy_query.execute().data])
-
-    combined: dict[str, float] = defaultdict(float)
-    for pid, entry in sim_breakdown.items():
-        combined[pid] += entry["total"]
-    for pid, points in fantasy_totals.items():
-        combined[pid] += points
-
-    return _rows_from_totals(combined, participants)
-
-
-def get_fantasy_only_standings(season_id: str | None = None) -> list[dict]:
-    """Fantasy Championship — fantasy_points_awarded only, no sim racing."""
-    client = admin_client()
-    participants = _get_participants(client)
-
-    fantasy_query = client.table("fantasy_points_awarded").select("participant_id, points")
-    if season_id:
-        fantasy_query = fantasy_query.eq("season_id", season_id)
-
-    return _build_standings([fantasy_query.execute().data], participants)
 
 
 def get_sim_only_standings(season_id: str | None = None) -> list[dict]:
@@ -622,55 +560,6 @@ def constructor_round_points(scores: list[float]) -> float:
     return top + round_half_up(sum(rest) / len(rest))
 
 
-def get_overall_breakdown_by_participant(
-    season_id: str | None,
-) -> tuple[dict[str, list[dict]], list[int], set[int]]:
-    """Per-round breakdown for the Overall Championship's dropdown —
-    each participant's 2 drafted Fantasy drivers plus their own Sim
-    Racing entry, three "driver" rows total, since Overall is just
-    those two championships added together.
-
-    Fantasy's rounds are the real F1 calendar's round numbers; Sim's
-    rounds are each race_event's admin-assigned ff_round_number — the
-    same numbering space by design (an iRacing race is mapped onto
-    "this counts as Round 7", see race_events.ff_round_number), so the
-    two round lists are unioned into one shared column set rather than
-    kept separate."""
-    if not season_id:
-        return {}, [], set()
-
-    from app.services.fantasy_scoring import get_fantasy_breakdown_by_participant
-
-    fantasy_breakdown, fantasy_rounds, sprint_rounds = get_fantasy_breakdown_by_participant(season_id)
-    sim_breakdown, sim_rounds = get_sim_breakdown_by_participant(season_id)
-    rounds = sorted(set(fantasy_rounds) | set(sim_rounds))
-
-    def _reindexed(entry: dict) -> dict:
-        return {
-            **entry,
-            "points_by_round": {r: entry["points_by_round"].get(r, 0) for r in rounds},
-            "positions_by_round": {r: entry["positions_by_round"].get(r, []) for r in rounds},
-        }
-
-    breakdown: dict[str, list[dict]] = {}
-    for pid in set(fantasy_breakdown) | set(sim_breakdown):
-        entries = [_reindexed(driver) for driver in fantasy_breakdown.get(pid, [])]
-        sim_entry = sim_breakdown.get(pid)
-        if sim_entry:
-            entries.append(
-                {
-                    **_reindexed(sim_entry),
-                    "full_name": "Sim Racing",
-                    "photo_url": None,
-                    "logo_url": None,
-                    "is_sim_entry": True,
-                }
-            )
-        breakdown[pid] = entries
-
-    return breakdown, rounds, sprint_rounds
-
-
 def get_constructor_standings(season_id: str | None) -> list[dict]:
     """Constructors' Championship — each formed pair's combined
     half-season best-9-of-12 Sim Racing total (see HALF_SEASON_SIM_ROUNDS):
@@ -841,32 +730,11 @@ def _attach_fair_constructor_round_credit(rows: list[dict], latest_round: int | 
 
 
 def get_standings_rows(tab: str, season_id: str | None) -> tuple[list[dict], list[dict]]:
-    """Returns (rows, progression) — `progression` feeds the points-
-    progression line chart (see get_points_progression) and is only
-    computed for the Drivers', Fantasy, and Overall tabs; Constructors'
-    gets [] here since its chart (a per-team member breakdown, not a
-    progression) is built straight from `rows`' driver_breakdown in the
-    template instead."""
-    if tab == "fantasy":
-        rows = get_fantasy_only_standings(season_id)
-        if season_id and rows:
-            # Per-member driver/round dropdown — attached here (not
-            # baked into get_fantasy_only_standings) since it's page-
-            # display detail, not part of the points total itself.
-            # Every row shares the same `breakdown_rounds` column list
-            # so they all line up.
-            from app.services.fantasy_scoring import get_fantasy_breakdown_by_participant
-
-            breakdown_by_participant, rounds, sprint_rounds = get_fantasy_breakdown_by_participant(
-                season_id
-            )
-            for row in rows:
-                row["driver_breakdown"] = breakdown_by_participant.get(row["participant_id"], [])
-                row["breakdown_rounds"] = rounds
-                row["sprint_rounds"] = sprint_rounds
-            _attach_round_metrics(rows, rounds)
-            return rows, get_points_progression(rows, rounds)
-        return rows, []
+    """Returns (rows, progression) — `progression` feeds the Drivers'
+    tab's points-progression line chart (see get_points_progression);
+    Constructors' gets [] here since its chart (a per-team member
+    breakdown, not a progression) is built straight from `rows`'
+    driver_breakdown in the template instead."""
     if tab == "sim":
         rows = get_sim_only_standings(season_id)
         if season_id and rows:
@@ -908,15 +776,4 @@ def get_standings_rows(tab: str, season_id: str | None) -> tuple[list[dict], lis
                 row["sprint_rounds"] = set()
             _attach_round_metrics(rows, rounds, key_field="id")
         return rows, []
-    rows = get_formula_fantasy_standings(season_id)
-    if season_id and rows:
-        # Per-round dropdown on the Overall tab — each participant's 2
-        # drafted Fantasy drivers plus their own Sim Racing entry.
-        breakdown_by_participant, rounds, sprint_rounds = get_overall_breakdown_by_participant(season_id)
-        for row in rows:
-            row["driver_breakdown"] = breakdown_by_participant.get(row["participant_id"], [])
-            row["breakdown_rounds"] = rounds
-            row["sprint_rounds"] = sprint_rounds
-        _attach_round_metrics(rows, rounds)
-        return rows, get_points_progression(rows, rounds)
-    return rows, []
+    return [], []

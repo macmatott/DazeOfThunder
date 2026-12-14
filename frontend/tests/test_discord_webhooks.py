@@ -2,7 +2,6 @@ from app.services.discord_webhooks import (
     DISCORD_MESSAGE_LIMIT,
     _truncate_for_discord,
     compute_constructor_round_details,
-    compute_fantasy_round_details,
     compute_standings_deltas,
     format_breakdown_message,
     format_message,
@@ -104,70 +103,6 @@ def test_format_message_omits_empty_sections():
 
     assert "**Points this round**" not in message
     assert "**Standings**" not in message
-
-
-def _driver(full_name, points_by_round, positions_by_round):
-    return {
-        "full_name": full_name,
-        "points_by_round": points_by_round,
-        "positions_by_round": positions_by_round,
-    }
-
-
-def test_compute_fantasy_round_details_breaks_down_by_driver():
-    breakdown = {
-        "p1": [
-            _driver("Driver A", {1: 20.0}, {1: [2]}),
-            _driver("Driver B", {1: 14.0}, {1: [8]}),
-        ],
-    }
-    names = {"p1": "Codey Whiteside"}
-
-    details = compute_fantasy_round_details(breakdown, 1, names)
-
-    assert details == [
-        {
-            "display_name": "Codey Whiteside",
-            "driver_lines": ["Driver A (P2) — 20 pts", "Driver B (P8) — 14 pts"],
-            "total": 34.0,
-        }
-    ]
-
-
-def test_compute_fantasy_round_details_shows_both_positions_on_a_sprint_weekend():
-    breakdown = {"p1": [_driver("Driver A", {2: 28.0}, {2: [2, 1]})]}
-    names = {"p1": "Alice"}
-
-    details = compute_fantasy_round_details(breakdown, 2, names)
-
-    assert details[0]["driver_lines"] == ["Driver A (P2/P1) — 28 pts"]
-
-
-def test_compute_fantasy_round_details_omits_drivers_with_no_result_that_round():
-    breakdown = {
-        "p1": [
-            _driver("Driver A", {1: 20.0, 2: 0}, {1: [2], 2: []}),
-        ],
-    }
-    names = {"p1": "Alice"}
-
-    # Round 2: Driver A didn't race (positions empty) — the participant
-    # shouldn't show up at all, not with a driver line showing 0 pts.
-    details = compute_fantasy_round_details(breakdown, 2, names)
-
-    assert details == []
-
-
-def test_compute_fantasy_round_details_sorts_by_total_descending():
-    breakdown = {
-        "p1": [_driver("Driver A", {1: 5.0}, {1: [10]})],
-        "p2": [_driver("Driver B", {1: 20.0}, {1: [1]})],
-    }
-    names = {"p1": "Low Scorer", "p2": "High Scorer"}
-
-    details = compute_fantasy_round_details(breakdown, 1, names)
-
-    assert [d["display_name"] for d in details] == ["High Scorer", "Low Scorer"]
 
 
 def test_format_breakdown_message_shows_member_lines_indented():

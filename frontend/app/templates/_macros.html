@@ -82,46 +82,6 @@
   </div>
 {% endmacro %}
 
-{% macro f1_results_table(detail) %}
-  <div class="race-row-results__scroll">
-    <table class="session-results-table">
-      <thead>
-        <tr>
-          <th>Pos</th>
-          <th>No.</th>
-          <th>Driver</th>
-          <th>Team</th>
-          <th>Qual</th>
-          <th>Interval</th>
-          <th>Laps</th>
-          <th>Fastest Lap</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in detail.results %}
-          <tr>
-            <td class="session-results-table__num">{{ finish_position_cell(r.start_position, r.position) }}</td>
-            <td class="session-results-table__num">{{ r.car_number or "—" }}</td>
-            <td>
-              <span class="session-results-table__driver">
-                <span class="driver-photo driver-photo--xs" style="background-image: url('{{ r.photo_url }}')"></span>
-                {{ r.driver_name }}
-              </span>
-            </td>
-            <td>{{ race_row_team_cell(r.team_name, r.team_logo_url) }}</td>
-            <td class="session-results-table__num">{{ r.start_position or "—" }}</td>
-            <td class="session-results-table__num">{{ r.interval or "DNF" }}</td>
-            <td class="session-results-table__num">{{ r.laps or "—" }}</td>
-            <td class="session-results-table__num{% if r.is_fastest_lap %} session-results-table__fastest-lap{% endif %}">
-              {{ r.fastest_lap_time or "—" }}{% if r.fastest_lap_number %}<span class="tower__meta"> (L{{ r.fastest_lap_number }})</span>{% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-{% endmacro %}
-
 {% macro stat_card_countdown(countdown, target_iso, units, soon_label="Starting any moment", heading=None) %}
   {# Compact live-ticking countdown, for sitting inside a card alongside
      other content (the dashboard's Next League Race / Next Team Event

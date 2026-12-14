@@ -1,34 +1,25 @@
 """
 Posts race-result, standings, and changelog updates to the league's
-Discord via Incoming Webhooks — one URL per channel (Drivers', Fantasy,
-Constructors', Overall, and #changelog), configured in
-app.config.settings. A webhook is enough here since this is one-way
-(announce results, nothing reads commands back), so there's no gateway
-connection or second deployment to run — a standings post happens
-directly from the same admin request that triggers an F1 results
-import or an iRacing results upload (or, for F1 results specifically,
-from a scheduled check — see check_and_import_new_f1_results); a
-changelog post (post_changelog) is triggered by the CI/CD pipeline
-itself after a successful deploy (see
-.github/scripts/post_deploy_changelog.py), not from any app request
-handler.
+Discord via Incoming Webhooks — one URL per channel (Drivers',
+Constructors', and #changelog), configured in app.config.settings. A
+webhook is enough here since this is one-way (announce results, nothing
+reads commands back), so there's no gateway connection or second
+deployment to run — a standings post happens directly from the same
+admin request that triggers an iRacing results upload; a changelog post
+(post_changelog) is triggered by the CI/CD pipeline itself after a
+successful deploy (see .github/scripts/post_deploy_changelog.py), not
+from any app request handler.
 
 Fails silently everywhere, in the sense that a channel whose webhook
 URL isn't set (e.g. local dev) is just skipped, and a Discord outage/
 HTTP error never bubbles up and breaks the caller (an admin's results
-import/upload should never fail because Discord posting didn't work) —
-but post_to_webhook does now log a failure rather than swallowing it
+upload should never fail because Discord posting didn't work) — but
+post_to_webhook does now log a failure rather than swallowing it
 outright, after a real incident where an over-2000-character changelog
 message was silently rejected by Discord's API with no visible sign
 anything had gone wrong (httpx.post() doesn't raise for a 4xx/5xx
 response unless something calls .raise_for_status(), which nothing
 here did).
-
-notify_fantasy_round scores the round itself (rather than the caller
-calling score_round separately) so it can snapshot standings before and
-after in one place — called once per round from both the single-round
-and "import all" admin routes, so a full backfill posts one message
-per round instead of a bulk summary.
 """
 
 from __future__ import annotations
@@ -194,43 +185,6 @@ def format_message(
     return "\n".join(parts)
 
 
-def compute_fantasy_round_details(
-    breakdown_by_participant: dict[str, list[dict]],
-    round_number: int,
-    names_by_participant: dict[str, str],
-) -> list[dict]:
-    """Pure: turns get_fantasy_breakdown_by_participant's full-season,
-    per-driver data into just this round's breakdown — each drafted
-    driver's finish position(s) and points that round, grouped by
-    participant, sorted by total points earned descending. A driver
-    with no result that round (bye/DNS) is omitted entirely rather than
-    shown at 0, matching how the podium/points-this-round sections
-    already only show what actually happened."""
-    details = []
-    for participant_id, drivers in breakdown_by_participant.items():
-        driver_lines = []
-        total = 0.0
-        for driver in drivers:
-            positions = driver["positions_by_round"].get(round_number, [])
-            if not positions:
-                continue
-            points = driver["points_by_round"].get(round_number, 0)
-            pos_label = "/".join(f"P{p}" for p in positions)
-            driver_lines.append(f"{driver['full_name']} ({pos_label}) — {points:.0f} pts")
-            total += points
-        if not driver_lines:
-            continue
-        details.append(
-            {
-                "display_name": names_by_participant.get(participant_id, "Unknown"),
-                "driver_lines": driver_lines,
-                "total": round(total, 1),
-            }
-        )
-    details.sort(key=lambda d: d["total"], reverse=True)
-    return details
-
-
 def format_breakdown_message(
     emoji: str,
     title: str,
@@ -325,23 +279,6 @@ def compute_constructor_round_details(
     return details
 
 
-def _f1_podium(season_id: str, round_number: int) -> list[str]:
-    client = admin_client()
-    rows = (
-        client.table("f1_race_results")
-        .select("finish_position, f1_drivers(full_name)")
-        .eq("season_id", season_id)
-        .eq("round_number", round_number)
-        .eq("is_sprint", False)
-        .not_.is_("finish_position", "null")
-        .order("finish_position")
-        .limit(3)
-        .execute()
-        .data
-    )
-    return [row["f1_drivers"]["full_name"] for row in rows]
-
-
 def _sim_podium(race_event_id: str) -> list[str]:
     client = admin_client()
     rows = (
@@ -388,89 +325,6 @@ def _constructor_round_details(season_id: str, race_event_id: str) -> list[dict]
 
     pairs = get_pairs(season_id)
     return compute_constructor_round_details(pairs, points_by_participant, position_by_participant)
-
-
-def notify_fantasy_round(season_id: str, round_number: int, round_label: str) -> list[dict]:
-    """Scores one F1 round and posts to the Fantasy + Overall webhooks.
-    No-ops (posts nothing) if the round has no results yet — returns
-    whatever score_round returned either way ([] in that case), so
-    callers can still report a scored-count without a separate
-    score_round call of their own."""
-    from app.services.fantasy_scoring import score_round
-    from app.services.standings import get_fantasy_only_standings, get_formula_fantasy_standings
-
-    fantasy_before = get_fantasy_only_standings(season_id)
-    overall_before = get_formula_fantasy_standings(season_id)
-
-    round_scores = score_round(season_id, round_number)
-    if not round_scores:
-        return []
-
-    fantasy_after = get_fantasy_only_standings(season_id)
-    overall_after = get_formula_fantasy_standings(season_id)
-
-    from app.services.fantasy_scoring import get_fantasy_breakdown_by_participant
-
-    names_by_participant = {row["participant_id"]: row["display_name"] for row in fantasy_after}
-    breakdown_by_participant, _, _ = get_fantasy_breakdown_by_participant(season_id)
-    round_details = compute_fantasy_round_details(breakdown_by_participant, round_number, names_by_participant)
-
-    podium = _f1_podium(season_id, round_number)
-    fantasy_deltas = compute_standings_deltas(fantasy_before, fantasy_after)
-    post_to_webhook(
-        settings.discord_webhook_fantasy,
-        format_breakdown_message("🏆", "Fantasy Championship", round_label, podium, round_details, fantasy_deltas),
-    )
-
-    overall_deltas = compute_standings_deltas(overall_before, overall_after)
-    post_to_webhook(
-        settings.discord_webhook_overall,
-        format_message("👑", "Overall Championship", round_label, [], overall_deltas),
-    )
-    return round_scores
-
-
-def check_and_import_new_f1_results(season_year: int) -> list[int]:
-    """Checks for any real F1 round that's already happened but hasn't
-    been imported yet, and if found: imports it, scores Fantasy F1 for
-    it, and posts to the Fantasy + Overall webhooks (via
-    notify_fantasy_round) — the same pipeline the admin hub's "Import F1
-    Results" button runs by hand, just triggered on a schedule instead
-    of needing someone to notice a race finished (see
-    /internal/check-new-f1-results and
-    .github/workflows/f1-results-check.yml).
-
-    Safe to call as often as you like — get_completed_rounds_needing_import
-    only ever returns rounds with zero existing f1_race_results rows,
-    so an already-processed round is never re-imported or re-notified
-    for. Returns the round numbers actually processed (imported, scored,
-    and posted about) — a round whose scheduled time has passed but
-    that Jolpica doesn't have results for yet (rare, but possible right
-    after a race) is skipped, not counted here, and gets picked up on
-    the next check."""
-    from app.services.draft import get_season_id
-    from app.services.f1_ingest import import_season
-    from app.services.f1_schedule import get_completed_rounds_needing_import, get_season_timeline
-
-    season_id = get_season_id(str(season_year))
-    rounds_needing_import = get_completed_rounds_needing_import(season_year, season_id)
-    if not rounds_needing_import:
-        return []
-
-    timeline = get_season_timeline(season_year)
-    processed: list[int] = []
-    for round_number in rounds_needing_import:
-        summaries = import_season(season_year, round_number=round_number)
-        summary = summaries[0] if summaries else {"race_rows": 0, "sprint_rows": 0}
-        if not (summary["race_rows"] or summary["sprint_rows"]):
-            continue  # not actually run yet despite being past its scheduled time
-        round_label = next(
-            (r["race_name"] for r in timeline if r["round_number"] == round_number),
-            f"Round {round_number}",
-        )
-        notify_fantasy_round(season_id, round_number, round_label)
-        processed.append(round_number)
-    return processed
 
 
 def format_race_week_message(race: dict) -> str:
@@ -660,23 +514,16 @@ def notify_sim_round(
     *,
     sim_before: list[dict],
     constructors_before: list[dict],
-    overall_before: list[dict],
 ) -> None:
-    """Posts to the Drivers' + Constructors' + Overall webhooks after an
-    iRacing results upload. Scoring already happened inside
-    import_race_json by the time this is called, so the caller
-    snapshots the BEFORE standings itself (right before calling
-    import_race_json) and passes them in — this function only needs to
-    snapshot AFTER."""
-    from app.services.standings import (
-        get_constructor_standings,
-        get_formula_fantasy_standings,
-        get_sim_only_standings,
-    )
+    """Posts to the Drivers' + Constructors' webhooks after an iRacing
+    results upload. Scoring already happened inside import_race_json by
+    the time this is called, so the caller snapshots the BEFORE
+    standings itself (right before calling import_race_json) and passes
+    them in — this function only needs to snapshot AFTER."""
+    from app.services.standings import get_constructor_standings, get_sim_only_standings
 
     sim_after = get_sim_only_standings(season_id)
     constructors_after = get_constructor_standings(season_id)
-    overall_after = get_formula_fantasy_standings(season_id)
 
     podium = _sim_podium(race_event_id)
     sim_deltas = compute_standings_deltas(sim_before, sim_after)
@@ -692,12 +539,6 @@ def notify_sim_round(
         format_breakdown_message(
             "👥", "Constructors' Championship", round_label, [], constructor_details, constructors_deltas
         ),
-    )
-
-    overall_deltas = compute_standings_deltas(overall_before, overall_after)
-    post_to_webhook(
-        settings.discord_webhook_overall,
-        format_message("👑", "Overall Championship", round_label, [], overall_deltas),
     )
 
 

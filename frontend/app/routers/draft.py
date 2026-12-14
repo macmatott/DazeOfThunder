@@ -11,16 +11,12 @@ from app.services.constructor_draft import (
     make_naming_pick,
     make_pairing_pick,
 )
-from app.services.draft import (
-    DraftError,
-    get_season_id,
-    make_pick,
-)
+from app.services.draft import get_season_id
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
-CURRENT_SEASON = "2026"
+CURRENT_SEASON = "2027"
 
 
 def _build_page_context(request: Request, *, launch_error: str | None = None) -> dict:
@@ -46,27 +42,6 @@ def constructor_draft_redirect():
     # Retired as a standalone page — the Constructor Draft is now the
     # second half of the combined /formula-fantasy/draft flow.
     return RedirectResponse("/formula-fantasy/draft", status_code=301)
-
-
-@router.post("/formula-fantasy/draft/pick")
-def pick(request: Request, f1_driver_id: str = Form(...)):
-    if not request.state.current_user:
-        return RedirectResponse("/auth/login")
-
-    season_id = get_season_id(CURRENT_SEASON)
-    participant_id = request.state.current_user["participant_id"]
-
-    try:
-        make_pick(season_id, participant_id, f1_driver_id)
-    except (DraftError, APIError):
-        # Stale click (not your turn anymore / driver just taken) — the
-        # re-render below reflects the real current state either way.
-        pass
-
-    # Renders the full combined content (not just the driver board) so a
-    # pick that happens to complete the Driver Draft immediately reveals
-    # the Constructor Draft section too, not just on the next 2s poll.
-    return templates.TemplateResponse(request, "_draft_content.html", _build_page_context(request))
 
 
 @router.post("/formula-fantasy/draft/launch-pairing")

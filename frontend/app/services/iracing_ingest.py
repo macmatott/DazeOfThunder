@@ -21,7 +21,7 @@ import json
 from datetime import datetime, timezone
 
 from app.db.supabase_client import admin_client
-from app.services.fantasy_scoring import get_active_points_table, points_for_position
+from app.services.scoring_rules import get_active_points_table, points_for_position
 from app.services.participants import list_iracing_cust_id_lookup
 
 RACE_SESSION_TYPE = 6
@@ -305,9 +305,8 @@ def match_participants(results: list[dict], cust_id_to_participant_id: dict[int,
 
 
 def compute_sim_scores(results: list[dict], points_table: dict[int, float]) -> list[dict]:
-    """Direct participant-finish -> points, no draft-pick indirection
-    (unlike fantasy_scoring.compute_round_scores) — a sim racer scores
-    for themselves, not on behalf of anyone who drafted them."""
+    """Direct participant-finish -> points — a sim racer scores for
+    themselves, not on behalf of anyone who drafted them."""
     return [
         {
             "participant_id": r["participant_id"],

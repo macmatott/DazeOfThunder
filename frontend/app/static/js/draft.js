@@ -67,34 +67,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   var TICK_THRESHOLD_SECONDS = 8;
-  var EASTER_EGG_SOUNDS = {
-    "Max Verstappen": "draft-verstappen-sound",
-    "Charles Leclerc": "draft-leclerc-sound",
-    "Fernando Alonso": "draft-alonso-sound",
-    "Lewis Hamilton": "draft-hamilton-sound",
-    "Nico Hülkenberg": "draft-hulkenberg-sound",
-    "Lando Norris": "draft-norris-sound",
-    "Sergio Pérez": "draft-perez-sound",
-    "Oscar Piastri": "draft-piastri-sound",
-    "Lance Stroll": "draft-stroll-sound",
-    "Andrea Kimi Antonelli": "draft-antonelli-sound",
-    "George Russell": "draft-russell-sound",
-    "Liam Lawson": "draft-lawson-sound",
-    "Isack Hadjar": "draft-hadjar-sound",
-    "Carlos Sainz": "draft-sainz-sound",
-    "Valtteri Bottas": "draft-bottas-sound",
-    "Oliver Bearman": "draft-bearman-sound",
-    "Franco Colapinto": "draft-colapinto-sound",
-    "Arvid Lindblad": "draft-lindblad-sound",
-    "Pierre Gasly": "draft-gasly-sound",
-    "Esteban Ocon": "draft-ocon-sound",
-    "Gabriel Bortoleto": "draft-bortoleto-sound",
-    "Alexander Albon": "draft-albon-sound",
-  };
-  // Same idea as EASTER_EGG_SOUNDS, but for the Constructor Draft's
-  // naming phase — keyed by constructor name instead of driver name.
-  // Seven teams share one generic "team claimed" clip (no dedicated
-  // recording for those yet).
+  // Keyed by constructor name — the Constructor Draft's naming phase
+  // easter eggs. Seven teams share one generic "team claimed" clip (no
+  // dedicated recording for those yet).
   var CONSTRUCTOR_EASTER_EGG_SOUNDS = {
     "Ferrari": "draft-ferrari-sound",
     "McLaren": "draft-mclaren-sound",
@@ -117,7 +92,6 @@ document.addEventListener("DOMContentLoaded", function () {
   // never toggles off in between and a boolean flip would miss it.
   var lastChimedPickNumber = null;
   var lastTickedPickNumber = null;
-  var lastAnnouncedPickNumber = null;
   var lastAnnouncedNamingPickNumber = null;
   var lastAnnouncedPairingMarker = null;
   var lastAnnouncedFinaleMarker = null;
@@ -156,19 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Broadcast to everyone watching, not just whoever's on the clock —
-    // driven purely by "what was the most recent pick", so it fires the
-    // same way for every viewer's own poll regardless of who made it.
-    var lastPickNumber = marker.dataset.lastPickNumber;
-    var soundId = EASTER_EGG_SOUNDS[marker.dataset.lastPickDriver];
-    if (soundId && lastPickNumber && lastPickNumber !== lastAnnouncedPickNumber) {
-      var easterEggSound = document.getElementById(soundId);
-      if (easterEggSound) {
-        playWithDiagnostics(easterEggSound);
-      }
-      lastAnnouncedPickNumber = lastPickNumber;
-    }
-
-    // Same broadcast idea for the Constructor Draft's naming phase.
+    // driven purely by "what was the most recently named team".
     var lastNamedPickNumber = marker.dataset.lastNamedPickNumber;
     var namingSoundId = CONSTRUCTOR_EASTER_EGG_SOUNDS[marker.dataset.lastNamedTeam];
     if (namingSoundId && lastNamedPickNumber && lastNamedPickNumber !== lastAnnouncedNamingPickNumber) {
@@ -210,33 +172,5 @@ document.addEventListener("DOMContentLoaded", function () {
       lastAnnouncedFinaleMarker = finaleMarker;
     }
 
-    // The intro video sits behind hx-preserve, so this element is the
-    // same DOM node across every 2s poll while the intro is playing —
-    // only seek/play it the first time it shows up (dataset.synced),
-    // otherwise re-seeking would yank playback back every poll. Volume
-    // comes from the shared "Sound effects" slider (audio_volume.js
-    // re-applies to this element too on every swap, including live
-    // drags of the slider), so there's no separate intro-specific
-    // volume control to keep in sync here — just try to play at
-    // whatever level that slider's already set.
-    if (marker.dataset.inIntro === "true") {
-      var introVideo = document.getElementById("draft-intro-video");
-      if (introVideo && !introVideo.dataset.synced) {
-        var elapsed = parseFloat(marker.dataset.introElapsedSeconds);
-        if (!isNaN(elapsed) && elapsed > 0) {
-          introVideo.currentTime = elapsed;
-        }
-        introVideo.dataset.synced = "true";
-        introVideo.play().catch(function () {
-          // Autoplay-with-sound blocked by the browser (no prior
-          // interaction on this page yet) — fall back to a muted
-          // autoplay so the video still plays; the audio-unlock click
-          // listener above (or moving the shared volume slider, a real
-          // gesture) un-mutes it for real once either happens.
-          introVideo.muted = true;
-          introVideo.play().catch(function () {});
-        });
-      }
-    }
   });
 });

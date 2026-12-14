@@ -7,27 +7,12 @@ from fastapi.templating import Jinja2Templates
 from postgrest.exceptions import APIError
 
 from app.services.constructor_draft import get_pairs
-from app.services.draft import (
-    CONSTRUCTOR_LOGOS,
-    LEAGUE_TIMEZONE,
-    compute_draft_countdown,
-    get_draft_picks,
-    get_ranked_drivers,
-    get_season_id,
-    logo_url_for_team,
-)
+from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown, get_season_id
 from app.services.f1_schedule import (
-    get_f1_session_details_by_round,
     get_season_timeline,
     get_sim_session_details_by_round,
     get_upcoming_races,
     list_seasons_with_sim_results,
-)
-from app.services.fantasy_scoring import (
-    MultipleActiveScoringRuleVersionsError,
-    ScoringRulesNotSeededError,
-    get_active_points_table,
-    sprint_points_table,
 )
 from app.services.participants import (
     get_participant,
@@ -36,12 +21,15 @@ from app.services.participants import (
     participant_photo_url,
     update_participant,
 )
+from app.services.scoring_rules import (
+    MultipleActiveScoringRuleVersionsError,
+    ScoringRulesNotSeededError,
+    get_active_points_table,
+)
 from app.services.standings import (
     STANDINGS_TABS,
     TAB_EMPTY_COPY,
     get_constructor_standings,
-    get_fantasy_only_standings,
-    get_formula_fantasy_standings,
     get_participant_career_sim_stats,
     get_participant_sim_stats,
     get_sim_only_standings,
@@ -54,32 +42,28 @@ from app.services.team_events import list_upcoming_events
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
-CURRENT_SEASON = 2026
+CURRENT_SEASON = 2027
 
 
 @router.get("/")
 async def dashboard(request: Request):
     season_id = get_season_id(str(CURRENT_SEASON))
 
-    # Each of these is its own independent Supabase (or, for
-    # get_upcoming_races, Jolpica) round trip, and none of them depend
-    # on each other's result — sequentially, that's 6 network calls
+    # Each of these is its own independent Supabase round trip, and none
+    # of them depend on each other's result — sequentially, that's several
+    # network calls
     # back to back on every homepage load, which is exactly why it used
     # to take 6-10 seconds. Firing them concurrently instead means the
     # page waits on however long the *slowest* one takes, not the sum
-    # of all six. asyncio.to_thread since these are all plain
+    # of all of them. asyncio.to_thread since these are all plain
     # synchronous calls (sync Supabase/httpx clients), same pattern
     # CurrentUserMiddleware already uses for the same reason.
     (
-        overall_standings,
-        fantasy_standings,
         sim_standings,
         constructor_standings,
         upcoming_races,
         upcoming_team_events,
     ) = await asyncio.gather(
-        asyncio.to_thread(get_formula_fantasy_standings, season_id),
-        asyncio.to_thread(get_fantasy_only_standings, season_id),
         asyncio.to_thread(get_sim_only_standings, season_id),
         asyncio.to_thread(get_constructor_standings, season_id),
         asyncio.to_thread(get_upcoming_races, CURRENT_SEASON),
@@ -97,14 +81,9 @@ async def dashboard(request: Request):
     # swaps in "Sim Race Complete" instead. See stat_card_countdown's
     # soon_label param.
     next_race_results_uploaded = False
-    next_f1_race_results_uploaded = False
     if next_race and season_id:
-        sim_details_by_round, f1_details_by_round = await asyncio.gather(
-            asyncio.to_thread(get_sim_session_details_by_round, season_id),
-            asyncio.to_thread(get_f1_session_details_by_round, season_id),
-        )
+        sim_details_by_round = await asyncio.to_thread(get_sim_session_details_by_round, season_id)
         next_race_results_uploaded = next_race["round_number"] in sim_details_by_round
-        next_f1_race_results_uploaded = next_race["round_number"] in f1_details_by_round
 
     # The real F1 race — separate from the sim race above (same round,
     # same day, just earlier in the day: the sim race runs that same
@@ -135,8 +114,6 @@ async def dashboard(request: Request):
         request,
         "dashboard.html",
         {
-            "overall_leader": overall_standings[0] if overall_standings else None,
-            "fantasy_leader": fantasy_standings[0] if fantasy_standings else None,
             "sim_racing_leader": sim_standings[0] if sim_standings else None,
             "constructor_leader": constructor_standings[0] if constructor_standings else None,
             "next_race": next_race,
@@ -144,7 +121,6 @@ async def dashboard(request: Request):
             "next_race_results_uploaded": next_race_results_uploaded,
             "next_f1_countdown": next_f1_countdown,
             "next_f1_countdown_target": next_f1_countdown_target,
-            "next_f1_race_results_uploaded": next_f1_race_results_uploaded,
             "next_team_event": next_team_event,
             "next_team_event_countdown": next_team_event_countdown,
             "next_team_event_countdown_target": next_team_event_countdown_target,
@@ -174,10 +150,10 @@ def ff_schedule(request: Request, season: int | None = None):
 
     # Same sim-race/real-F1-race pairing as the dashboard's Next League
     # Race card, in one banner instead of two separate ones (see
-    # race_countdown_banner's countdown2 param). get_season_timeline
-    # already attaches sim_session_detail/f1_session_detail to every
-    # race, so "is this round actually done" reuses that instead of a
-    # separate query the way the dashboard route needs to.
+    # race_countdown_banner's countdown2 param). The real F1 race/time
+    # is calendar flavor only (static data, nothing scores off it), so
+    # there's no "complete" state to check for it the way there is for
+    # the sim race.
     f1_countdown = None
     f1_countdown_target = None
     if next_sim_race:
@@ -185,7 +161,6 @@ def ff_schedule(request: Request, season: int | None = None):
         f1_countdown = compute_draft_countdown(f1_race_datetime_et, now)
         f1_countdown_target = f1_race_datetime_et.isoformat()
     sim_race_complete = bool(next_sim_race and next_sim_race.get("sim_session_detail"))
-    f1_race_complete = bool(next_sim_race and next_sim_race.get("f1_session_detail"))
 
     return templates.TemplateResponse(
         request,
@@ -199,18 +174,7 @@ def ff_schedule(request: Request, season: int | None = None):
             "f1_countdown": f1_countdown,
             "f1_countdown_target": f1_countdown_target,
             "sim_race_complete": sim_race_complete,
-            "f1_race_complete": f1_race_complete,
         },
-    )
-
-
-@router.get("/formula-fantasy/draft-recap")
-def ff_draft_recap(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
-    picks = get_draft_picks(season_id) if season_id else []
-    teams = get_pairs(season_id) if season_id else []
-    return templates.TemplateResponse(
-        request, "ff_draft_recap.html", {"picks": picks, "teams": teams}
     )
 
 
@@ -224,39 +188,20 @@ def _points_table_or_empty(season_id: str | None, rule_type: str) -> list[tuple[
     return sorted(table.items())
 
 
-@router.get("/formula-fantasy/mock-draft")
-def ff_mock_draft(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
-    drivers = get_ranked_drivers(season_id) if season_id else []
-    constructors = [
-        {"name": name, "logo_url": logo_url_for_team(name)} for name in sorted(CONSTRUCTOR_LOGOS)
-    ]
-    return templates.TemplateResponse(
-        request,
-        "ff_mock_draft.html",
-        {"drivers": drivers, "constructors": constructors},
-    )
-
-
 @router.get("/formula-fantasy/scoring")
 def ff_scoring(request: Request):
     season_id = get_season_id(str(CURRENT_SEASON))
-    fantasy_points = _points_table_or_empty(season_id, "fantasy_f1")
     return templates.TemplateResponse(
         request,
         "ff_scoring.html",
-        {
-            "fantasy_points": fantasy_points,
-            "sprint_points": sorted(sprint_points_table(dict(fantasy_points)).items()) if fantasy_points else [],
-            "sim_points": _points_table_or_empty(season_id, "sim_racing"),
-        },
+        {"sim_points": _points_table_or_empty(season_id, "sim_racing")},
     )
 
 
 @router.get("/formula-fantasy/standings")
-def ff_standings(request: Request, tab: str = "overall"):
+def ff_standings(request: Request, tab: str = "sim"):
     if tab not in STANDINGS_TABS:
-        tab = "overall"
+        tab = "sim"
     season_id = get_season_id(str(CURRENT_SEASON))
     rows, progression = get_standings_rows(tab, season_id)
     return templates.TemplateResponse(
@@ -267,17 +212,20 @@ def ff_standings(request: Request, tab: str = "overall"):
 
 
 def _resolve_active_season(season: int | None) -> tuple[list[str], str]:
-    """(seasons on record with sim results, the one to actually show) —
+    """(seasons to offer in the dropdown, the one to actually show) —
     shared by the schedule and results routes so their season dropdowns/
-    fallback behavior can't drift apart. Keyed off sim results (not just
-    a seasons table row) so a season that only exists for mock-draft
-    reference data (2025) never shows up as a real, selectable season."""
+    fallback behavior can't drift apart. Past seasons are keyed off sim
+    results (not just a seasons table row), so a past season with no real
+    sim results never shows up as a real, selectable option — but
+    CURRENT_SEASON is always offered and always the default even before
+    it has any results yet, since the Schedule page's whole point is
+    showing the calendar ahead of the season actually starting."""
     seasons = list_seasons_with_sim_results()
+    if str(CURRENT_SEASON) not in seasons:
+        seasons = sorted({*seasons, str(CURRENT_SEASON)}, key=int, reverse=True)
     if season and str(season) in seasons:
         return seasons, str(season)
-    if str(CURRENT_SEASON) in seasons:
-        return seasons, str(CURRENT_SEASON)
-    return seasons, (seasons[0] if seasons else str(CURRENT_SEASON))
+    return seasons, str(CURRENT_SEASON)
 
 
 def _completed_sim_races(season: int) -> list[dict]:
@@ -290,26 +238,10 @@ def _completed_sim_races(season: int) -> list[dict]:
     return [r for r in races if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
 
 
-def _completed_f1_races(season: int) -> list[dict]:
-    # The real F1 results counterpart to _completed_sim_races — only
-    # rounds with an actual F1 results import have a winner to show.
-    races = get_season_timeline(season)
-    return [r for r in races if r["f1_session_detail"] and r["f1_session_detail"]["results"]]
-
-
-def _resolve_results_type(type: str | None) -> str:
-    return type if type in ("league", "f1") else "league"
-
-
-def _races_for_type(results_type: str, season: int) -> list[dict]:
-    return _completed_sim_races(season) if results_type == "league" else _completed_f1_races(season)
-
-
 @router.get("/formula-fantasy/results")
-def ff_results(request: Request, season: int | None = None, type: str = "league"):
-    results_type = _resolve_results_type(type)
+def ff_results(request: Request, season: int | None = None):
     seasons, selected_season = _resolve_active_season(season)
-    races = _races_for_type(results_type, int(selected_season))
+    races = _completed_sim_races(int(selected_season))
 
     return templates.TemplateResponse(
         request,
@@ -319,28 +251,17 @@ def ff_results(request: Request, season: int | None = None, type: str = "league"
             "selected_season": selected_season,
             "races": races,
             "gp_races": races,
-            "results_type": results_type,
         },
     )
 
 
 @router.get("/formula-fantasy/results/{season}/{round_number}")
-def ff_result_detail(
-    request: Request, season: int, round_number: int, type: str = "league", session: str = "race"
-):
-    results_type = _resolve_results_type(type)
+def ff_result_detail(request: Request, season: int, round_number: int):
     seasons, selected_season = _resolve_active_season(season)
-    races = _races_for_type(results_type, int(selected_season))
+    races = _completed_sim_races(int(selected_season))
     race = next((r for r in races if r["round_number"] == round_number), None)
     if not race:
         raise HTTPException(status_code=404)
-
-    # Sprint is F1-only and only meaningful for a round that actually had
-    # one — anything else (league, or an f1 round with no sprint) always
-    # falls back to the main race, regardless of what ?session= asked for.
-    results_session = (
-        "sprint" if session == "sprint" and results_type == "f1" and race["f1_sprint_session_detail"] else "race"
-    )
 
     return templates.TemplateResponse(
         request,
@@ -350,8 +271,6 @@ def ff_result_detail(
             "seasons": seasons,
             "selected_season": selected_season,
             "gp_races": races,
-            "results_type": results_type,
-            "results_session": results_session,
         },
     )
 

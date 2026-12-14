@@ -60,15 +60,12 @@
   {% set effective_bg = (race.track_background_sharp_url if not race.is_sim_past else none) or race.track_background_url %}
   {% set row_classes = "race-row schedule-row" ~ (" race-row--past" if race.is_sim_past else "") ~ (" race-row--next" if race.is_next_sim_race else "") ~ (" race-row--has-bg" if effective_bg else "") ~ (" race-row--canceled" if race.sim_race_canceled_reason else "") %}
   {# The full per-driver breakdown now lives on the dedicated Results
-     page (League if we have our own sim results for this round, else
-     F1 if a real F1 import exists) — this row just links there instead
-     of expanding inline. Rounds with neither yet (nothing's happened,
-     or nothing's been imported) stay a plain, unclickable row. #}
+     page — this row just links there instead of expanding inline.
+     Rounds with no sim results yet (nothing's happened, or nothing's
+     been imported) stay a plain, unclickable row. #}
   {% set results_href = none %}
   {% if race.sim_session_detail %}
     {% set results_href = "/formula-fantasy/results/" ~ season ~ "/" ~ race.round_number %}
-  {% elif race.f1_session_detail %}
-    {% set results_href = "/formula-fantasy/results/" ~ season ~ "/" ~ race.round_number ~ "?type=f1" %}
   {% endif %}
   {% if results_href %}
     <a
@@ -99,7 +96,7 @@
       target_iso2=f1_countdown_target,
       heading="Sim Race",
       heading2="F1 Race",
-      soon_label2=("F1 Race Complete" if f1_race_complete else "Starting any moment")
+      soon_label2="Starting any moment"
     ) }}
   {% endif %}
 

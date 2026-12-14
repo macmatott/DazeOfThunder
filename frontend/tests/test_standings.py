@@ -5,7 +5,6 @@ from app.services.standings import (
     _entry_before_total,
     _entry_cumulative_at,
     _rows_from_totals,
-    _sum_points,
     constructor_round_points,
     get_points_progression,
     round_half_up,
@@ -15,14 +14,6 @@ PARTICIPANTS = {
     "a": {"display_name": "Alice", "role": "owner", "car_number": 7},
     "b": {"display_name": "Bob", "role": "member", "car_number": None},
 }
-
-
-def test_sum_points_totals_across_sources():
-    totals = _sum_points([
-        [{"participant_id": "a", "points": 10}],
-        [{"participant_id": "a", "points": 5}, {"participant_id": "b", "points": 3}],
-    ])
-    assert totals == {"a": 15, "b": 3}
 
 
 def test_rows_from_totals_sorts_descending_and_rounds():

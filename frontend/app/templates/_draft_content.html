@@ -1,91 +1,37 @@
 {# Rendered on full-page load (via include, inside #draft-board in
    draft.html), by /partials/draft-content on every 2s poll, and by the
-   pick/pick-teammate/pick-name POST routes — this single fragment is
-   the entire dynamic body of the merged draft flow, which is what lets
-   "Driver Draft finishes, Constructor Draft appears" update live for
+   pick-teammate/pick-name POST routes — this single fragment is the
+   entire dynamic body of the merged draft flow, which is what lets
+   "Driver Draft order set, Constructor Draft appears" update live for
    everyone watching instead of needing a manual refresh. Keep this
    self-contained (no base.html deps). #}
 {% from "_macros.html" import role_badge %}
 
-{% if not (board.status and board.status.is_complete) %}
+{% if not board.is_complete %}
   <p class="section-label">1. Driver Draft</p>
-  {% if not board.is_live %}
-    <div class="tower">
-      <div class="tower__header">Waiting Room</div>
-      {% if board.waiting_room_participants %}
-        {% for p in board.waiting_room_participants %}
-          <div class="tower__row">
-            <div
-              class="presence-dot{% if p.id in board.present_participant_ids %} presence-dot--here{% endif %}"
-              aria-hidden="true"
-            ></div>
-            <div class="tower__name">{{ p.display_name }}{{ role_badge(p.role) }}</div>
-            <div class="tower__meta">
-              {{ "Here" if p.id in board.present_participant_ids else "Away" }}
-            </div>
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="tower__empty">
-          The driver draft hasn't started yet. Check back once the owner launches it.
-        </div>
-      {% endif %}
+  <div class="tower">
+    <div class="tower__empty">
+      The draft order hasn't been set yet. Check back once the owner sets it.
     </div>
-  {% else %}
-    <audio id="draft-turn-chime" hx-preserve="true" src="/static/audio/radio-chrip.wav" preload="auto"></audio>
-    <audio id="draft-tick-sound" hx-preserve="true" src="/static/audio/clock-tick.mp3" preload="auto"></audio>
-    <audio id="draft-verstappen-sound" hx-preserve="true" src="/static/audio/verstappen.mp3" preload="auto"></audio>
-    <audio id="draft-leclerc-sound" hx-preserve="true" src="/static/audio/leclerc.mp3" preload="auto"></audio>
-    <audio id="draft-alonso-sound" hx-preserve="true" src="/static/audio/alonso.mp3" preload="auto"></audio>
-    <audio id="draft-hamilton-sound" hx-preserve="true" src="/static/audio/hamilton.mp3" preload="auto"></audio>
-    <audio id="draft-hulkenberg-sound" hx-preserve="true" src="/static/audio/hulkenberg.mp3" preload="auto"></audio>
-    <audio id="draft-norris-sound" hx-preserve="true" src="/static/audio/norris.mp3" preload="auto"></audio>
-    <audio id="draft-perez-sound" hx-preserve="true" src="/static/audio/perez.mp3" preload="auto"></audio>
-    <audio id="draft-piastri-sound" hx-preserve="true" src="/static/audio/piastri.mp3" preload="auto"></audio>
-    <audio id="draft-stroll-sound" hx-preserve="true" src="/static/audio/stroll.m4a" preload="auto"></audio>
-    <audio id="draft-antonelli-sound" hx-preserve="true" src="/static/audio/antonelli.m4a" preload="auto"></audio>
-    <audio id="draft-russell-sound" hx-preserve="true" src="/static/audio/russell.m4a" preload="auto"></audio>
-    <audio id="draft-lawson-sound" hx-preserve="true" src="/static/audio/lawson.mp3" preload="auto"></audio>
-    <audio id="draft-hadjar-sound" hx-preserve="true" src="/static/audio/hadjar.m4a" preload="auto"></audio>
-    <audio id="draft-sainz-sound" hx-preserve="true" src="/static/audio/sainz.m4a" preload="auto"></audio>
-    <audio id="draft-bottas-sound" hx-preserve="true" src="/static/audio/bottas.m4a" preload="auto"></audio>
-    <audio id="draft-bearman-sound" hx-preserve="true" src="/static/audio/bearman.m4a" preload="auto"></audio>
-    <audio id="draft-colapinto-sound" hx-preserve="true" src="/static/audio/colapinto.mp3" preload="auto"></audio>
-    <audio id="draft-lindblad-sound" hx-preserve="true" src="/static/audio/lindblad.mp3" preload="auto"></audio>
-    <audio id="draft-gasly-sound" hx-preserve="true" src="/static/audio/gasly.mp3" preload="auto"></audio>
-    <audio id="draft-ocon-sound" hx-preserve="true" src="/static/audio/ocon.mp3" preload="auto"></audio>
-    <audio id="draft-bortoleto-sound" hx-preserve="true" src="/static/audio/bortoleto.mp3" preload="auto"></audio>
-    <audio id="draft-albon-sound" hx-preserve="true" src="/static/audio/albon.mp3" preload="auto"></audio>
-    {% include "_draft_board.html" %}
-  {% endif %}
+  </div>
 {% else %}
   <div class="draft-columns">
     <div>
       <p class="section-label">1. Driver Draft</p>
       <div class="tower">
-        <div class="tower__header">Driver Draft complete ✓</div>
+        <div class="tower__header">Driver Draft order set ✓</div>
       </div>
       <div class="tower draft-picks-list">
-        <div class="tower__header">Picks so far</div>
-        {% if board.picks %}
-          {% for pick in board.picks %}
-            <div class="draft-pick-row">
-              <div class="tower__pos">{{ pick.pick_number }}</div>
-              <div class="driver-photo" style="background-image: url('{{ pick.f1_drivers.photo_url }}')"></div>
-              <div>
-                <div class="tower__name">{{ pick.participants.display_name }}{{ role_badge(pick.participants.role) }}</div>
-                <div class="draft-pick-btn__header">
-                  {% if pick.f1_drivers.logo_url %}
-                    <img src="{{ pick.f1_drivers.logo_url }}" alt="" class="draft-pick-row__logo">
-                  {% endif %}
-                  <span class="tower__meta">{{ pick.f1_drivers.full_name }} — {{ pick.f1_drivers.team_name }}</span>
-                </div>
-              </div>
-              <div class="tower__points">R{{ pick.round_number }}</div>
+        <div class="tower__header">Order</div>
+        {% if board.draft_order %}
+          {% for entry in board.draft_order %}
+            <div class="draft-pick-row draft-pick-row--no-photo">
+              <div class="tower__pos">{{ loop.index }}</div>
+              <div class="tower__name">{{ entry.display_name }}</div>
             </div>
           {% endfor %}
         {% else %}
-          <div class="tower__empty">No picks yet.</div>
+          <div class="tower__empty">No order set.</div>
         {% endif %}
       </div>
     </div>

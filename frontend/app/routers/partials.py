@@ -42,9 +42,9 @@ def draft_countdown(request: Request):
 
 
 @router.get("/standings-tab")
-def standings_tab(request: Request, tab: str = "overall"):
+def standings_tab(request: Request, tab: str = "sim"):
     if tab not in STANDINGS_TABS:
-        tab = "overall"
+        tab = "sim"
     season_id = get_season_id(DRAFT_SEASON)
     rows, progression = get_standings_rows(tab, season_id)
     return templates.TemplateResponse(

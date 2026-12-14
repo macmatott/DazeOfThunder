@@ -37,9 +37,7 @@ class Settings(BaseSettings):
     # never commit a real value — anyone with the URL can post to that
     # channel.
     discord_webhook_drivers: str = ""
-    discord_webhook_fantasy: str = ""
     discord_webhook_constructors: str = ""
-    discord_webhook_overall: str = ""
 
     # Posted by the CI/CD pipeline's changelog job after a successful
     # auto-deploy, via /internal/post-changelog — see post_changelog in

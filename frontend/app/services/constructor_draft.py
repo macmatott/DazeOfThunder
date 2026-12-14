@@ -20,8 +20,8 @@ here rather than reimplemented:
    formed picks first) — each team claims one unclaimed real F1
    constructor name from CONSTRUCTOR_LOGOS.
 
-Same philosophy as compute_draft_status: whose turn it is is *computed*
-from constructor_draft_state.pairing_order (the captain order) + how many
+Whose turn it is is *computed* (same philosophy as the rest of this
+module) from constructor_draft_state.pairing_order (the captain order) + how many
 constructors rows exist, never stored redundantly.
 `constructor_draft_state.phase` only tracks the coarse
 not_started/pairing/naming state; completion within a phase is always
@@ -204,13 +204,11 @@ def compute_naming_status(constructors_desc_by_pick_number: list[dict]) -> dict:
 
 
 # Easter eggs: whoever claims one of these constructor names during the
-# naming draft gets a celebration clip broadcast to every viewer — same
-# mechanism as the driver draft's per-driver celebrations
-# (app/services/draft.py::EASTER_EGG_CELEBRATIONS), just keyed by
-# constructor name instead of driver name. Values are each clip's
-# measured duration (seconds), rounded up for a small safety margin —
-# not a guess, re-measure if a file changes. Seven teams share one
-# generic "team claimed" clip (no dedicated recording for those yet).
+# naming draft gets a celebration clip broadcast to every viewer, keyed
+# by constructor name. Values are each clip's measured duration
+# (seconds), rounded up for a small safety margin — not a guess,
+# re-measure if a file changes. Seven teams share one generic "team
+# claimed" clip (no dedicated recording for those yet).
 CONSTRUCTOR_EASTER_EGG_CELEBRATIONS: dict[str, int] = {
     "Ferrari": 11,  # 10.16s, VBR
     "McLaren": 6,  # 5.67s, VBR
@@ -566,8 +564,8 @@ def make_naming_pick(season_id: str, participant_id: str, name: str) -> dict:
 
 
 def maybe_auto_pick_pairing(season_id: str) -> bool:
-    """Same opportunistic-on-every-read shape as maybe_auto_pick — no
-    background scheduler, checked whenever the board is read."""
+    """Opportunistic-on-every-read — no background scheduler, checked
+    whenever the board is read."""
     state = get_constructor_draft_state(season_id)
     if not state or state["phase"] != "pairing":
         return False

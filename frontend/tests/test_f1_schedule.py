@@ -1,10 +1,10 @@
 """
-get_upcoming_races filter/sort logic, tested against the JolpicaClient
-boundary (get_full_schedule mocked) rather than the network.
+get_upcoming_races filter/sort logic and _merge_schedule_with_results,
+tested against the static per-season calendar table
+(STATIC_RACE_CALENDAR_BY_SEASON) rather than a live fetch.
 """
 
 from datetime import date, datetime, timezone
-from unittest.mock import patch
 
 from app.services.f1_schedule import (
     IRACING_TRACK_BY_ROUND,
@@ -13,12 +13,17 @@ from app.services.f1_schedule import (
     SIM_LAPS_OVERRIDE_BY_ROUND,
     SIM_TEMPERATURE_BY_ROUND,
     SIM_TEMPERATURE_F,
+    STATIC_RACE_CALENDAR_BY_SEASON,
     _merge_schedule_with_results,
     _parse_lap_time_seconds,
     _sim_race_date,
     get_upcoming_races,
 )
 
+# Rounds 1-3 of the real 2026 calendar (see STATIC_RACE_CALENDAR_BY_SEASON) —
+# reused here so round-keyed overrides (IRACING_TRACK_BY_ROUND["2026"],
+# SIM_TEMPERATURE_BY_ROUND["2026"], ...) apply the same way they do for the
+# real schedule.
 SCHEDULE = [
     {
         "round": "1",
@@ -53,26 +58,22 @@ SCHEDULE = [
 ]
 
 
-def test_excludes_past_races_and_sorts_ascending():
+def test_excludes_past_races_and_sorts_ascending(monkeypatch):
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)  # after round 1, before 2 & 3
-    with patch(
-        "app.services.f1_schedule.JolpicaClient.get_full_schedule",
-        return_value=SCHEDULE,
-    ):
-        races = get_upcoming_races(2026, now=now)
+    monkeypatch.setitem(STATIC_RACE_CALENDAR_BY_SEASON, "2026", SCHEDULE)
+
+    races = get_upcoming_races(2026, now=now)
 
     assert [r["round_number"] for r in races] == [2, 3]
     assert races[0]["race_name"] == "Chinese Grand Prix"
     assert races[0]["location"] == "Shanghai, China"
 
 
-def test_handles_missing_time_field():
+def test_handles_missing_time_field(monkeypatch):
     now = datetime(2026, 4, 1, tzinfo=timezone.utc)
-    with patch(
-        "app.services.f1_schedule.JolpicaClient.get_full_schedule",
-        return_value=SCHEDULE,
-    ):
-        races = get_upcoming_races(2026, now=now)
+    monkeypatch.setitem(STATIC_RACE_CALENDAR_BY_SEASON, "2026", SCHEDULE)
+
+    races = get_upcoming_races(2026, now=now)
 
     assert [r["round_number"] for r in races] == [3]
     assert races[0]["race_name"] == "Japanese Grand Prix"
@@ -81,7 +82,7 @@ def test_handles_missing_time_field():
 def test_merge_marks_past_next_and_future():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)  # after round 1, before 2 & 3
 
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     by_round = {r["round_number"]: r for r in races}
 
@@ -105,7 +106,7 @@ def test_is_next_sim_race_decoupled_from_is_next():
     # race's own next-up round instead, which should still be round 1.
     now = datetime(2026, 3, 8, 12, 0, tzinfo=timezone.utc)  # Sunday noon UTC, after the real race, before tonight's sim race
 
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
     by_round = {r["round_number"]: r for r in races}
 
     assert by_round[1]["is_next"] is False  # round 1's real race already happened this morning
@@ -124,14 +125,14 @@ def test_sim_race_date_matches_f1_race_day():
 
 def test_merge_attaches_sim_placeholder_fields_to_every_race():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     by_round = {r["round_number"]: r for r in races}
     assert by_round[1]["sim_date"] == "Mar 8, 2026"
     assert by_round[2]["sim_date"] == "Mar 22, 2026"
     assert by_round[3]["sim_date"] == "Apr 5, 2026"
-    assert by_round[1]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND[1]
-    assert by_round[2]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND[2]
+    assert by_round[1]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND["2026"][1]
+    assert by_round[2]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND["2026"][2]
     for race in races:
         assert "sim_temperature_f" in race
         assert "sim_conditions" in race
@@ -139,26 +140,26 @@ def test_merge_attaches_sim_placeholder_fields_to_every_race():
 
 def test_merge_attaches_iracing_track_by_round():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     by_round = {r["round_number"]: r for r in races}
-    assert by_round[1]["iracing_track"] == IRACING_TRACK_BY_ROUND[1]
-    assert by_round[2]["iracing_track"] == IRACING_TRACK_BY_ROUND[2]
-    assert by_round[3]["iracing_track"] == IRACING_TRACK_BY_ROUND[3]
+    assert by_round[1]["iracing_track"] == IRACING_TRACK_BY_ROUND["2026"][1]
+    assert by_round[2]["iracing_track"] == IRACING_TRACK_BY_ROUND["2026"][2]
+    assert by_round[3]["iracing_track"] == IRACING_TRACK_BY_ROUND["2026"][3]
 
 
 def test_merge_iracing_track_is_none_for_unmapped_round():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     unmapped_schedule = [{**SCHEDULE[0], "round": "99"}]
 
-    races = _merge_schedule_with_results(unmapped_schedule, now)
+    races = _merge_schedule_with_results("2026", unmapped_schedule, now)
 
     assert races[0]["iracing_track"] is None
 
 
 def test_merge_defaults_iracing_track_is_paid_to_false():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     assert all(race["iracing_track_is_paid"] is False for race in races)
 
@@ -166,7 +167,7 @@ def test_merge_defaults_iracing_track_is_paid_to_false():
 def test_merge_marks_iracing_track_is_paid_when_name_matches():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     # Round 1 -> "Phillip Island Circuit" (no " — config" suffix).
-    races = _merge_schedule_with_results(SCHEDULE, now, {"Phillip Island Circuit"})
+    races = _merge_schedule_with_results("2026", SCHEDULE, now, {"Phillip Island Circuit"})
 
     by_round = {r["round_number"]: r for r in races}
     assert by_round[1]["iracing_track_is_paid"] is True
@@ -179,7 +180,7 @@ def test_merge_matches_paid_track_names_against_the_base_name_only():
     # set is keyed by track identity, not the round's specific config, so
     # the bare name (no " — config" suffix) must still match.
     races = _merge_schedule_with_results(
-        SCHEDULE, now, {"Okayama International Circuit"}
+        "2026", SCHEDULE, now, {"Okayama International Circuit"}
     )
 
     by_round = {r["round_number"]: r for r in races}
@@ -188,7 +189,7 @@ def test_merge_matches_paid_track_names_against_the_base_name_only():
 
 def test_merge_attaches_iso_f1_date():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     by_round = {r["round_number"]: r for r in races}
     assert by_round[1]["race_date_iso"] == "2026-03-08"
@@ -200,20 +201,20 @@ def test_merge_uses_per_round_sim_weather_override():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     round_7 = {**SCHEDULE[0], "round": "7"}
 
-    races = _merge_schedule_with_results([round_7], now)
+    races = _merge_schedule_with_results("2026", [round_7], now)
 
-    assert races[0]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND[7]
+    assert races[0]["sim_temperature_f"] == SIM_TEMPERATURE_BY_ROUND["2026"][7]
     assert races[0]["sim_temperature_f"] == 75
-    assert races[0]["sim_conditions"] == SIM_CONDITIONS_BY_ROUND[7]
+    assert races[0]["sim_conditions"] == SIM_CONDITIONS_BY_ROUND["2026"][7]
 
 
 def test_merge_uses_sim_laps_override_when_set():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     round_14 = {**SCHEDULE[0], "round": "14"}
 
-    races = _merge_schedule_with_results([round_14], now)
+    races = _merge_schedule_with_results("2026", [round_14], now)
 
-    assert races[0]["sim_laps"] == SIM_LAPS_OVERRIDE_BY_ROUND[14]
+    assert races[0]["sim_laps"] == SIM_LAPS_OVERRIDE_BY_ROUND["2026"][14]
     assert races[0]["sim_laps"] == 48
 
 
@@ -221,7 +222,7 @@ def test_merge_falls_back_to_default_weather_for_unlisted_round():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     unmapped_round = {**SCHEDULE[0], "round": "99"}
 
-    races = _merge_schedule_with_results([unmapped_round], now)
+    races = _merge_schedule_with_results("2026", [unmapped_round], now)
 
     assert races[0]["sim_temperature_f"] == SIM_TEMPERATURE_F
     assert races[0]["sim_conditions"] == SIM_CONDITIONS
@@ -229,7 +230,7 @@ def test_merge_falls_back_to_default_weather_for_unlisted_round():
 
 def test_merge_defaults_sim_session_detail_to_none_with_no_real_import():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
+    races = _merge_schedule_with_results("2026", SCHEDULE, now)
 
     for race in races:
         assert race["sim_session_detail"] is None
@@ -238,49 +239,13 @@ def test_merge_defaults_sim_session_detail_to_none_with_no_real_import():
 def test_merge_attaches_sim_session_detail_only_for_rounds_with_a_real_import():
     now = datetime(2026, 3, 10, tzinfo=timezone.utc)
     sim_session_details = {1: {"track": "Phillip Island Circuit", "results": []}}
-    races = _merge_schedule_with_results(SCHEDULE, now, sim_session_details=sim_session_details)
+    races = _merge_schedule_with_results(
+        "2026", SCHEDULE, now, sim_session_details=sim_session_details
+    )
 
     by_round = {r["round_number"]: r for r in races}
     assert by_round[1]["sim_session_detail"] == {"track": "Phillip Island Circuit", "results": []}
     assert by_round[2]["sim_session_detail"] is None
-
-
-def test_merge_defaults_f1_session_detail_to_none_with_no_real_import():
-    now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
-
-    for race in races:
-        assert race["f1_session_detail"] is None
-
-
-def test_merge_attaches_f1_session_detail_only_for_rounds_with_a_real_import():
-    now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    f1_session_details = {1: {"results": [{"driver_name": "Lando Norris"}]}}
-    races = _merge_schedule_with_results(SCHEDULE, now, f1_session_details=f1_session_details)
-
-    by_round = {r["round_number"]: r for r in races}
-    assert by_round[1]["f1_session_detail"] == {"results": [{"driver_name": "Lando Norris"}]}
-
-
-def test_merge_defaults_f1_sprint_session_detail_to_none_with_no_real_import():
-    now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    races = _merge_schedule_with_results(SCHEDULE, now)
-
-    for race in races:
-        assert race["f1_sprint_session_detail"] is None
-
-
-def test_merge_attaches_f1_sprint_session_detail_only_for_rounds_with_a_real_import():
-    now = datetime(2026, 3, 10, tzinfo=timezone.utc)
-    f1_sprint_session_details = {1: {"results": [{"driver_name": "Max Verstappen"}]}}
-    races = _merge_schedule_with_results(
-        SCHEDULE, now, f1_sprint_session_details=f1_sprint_session_details
-    )
-
-    by_round = {r["round_number"]: r for r in races}
-    assert by_round[1]["f1_sprint_session_detail"] == {"results": [{"driver_name": "Max Verstappen"}]}
-    assert by_round[2]["f1_sprint_session_detail"] is None
-    assert by_round[2]["f1_session_detail"] is None
 
 
 def test_parse_lap_time_seconds_handles_minutes_and_seconds():

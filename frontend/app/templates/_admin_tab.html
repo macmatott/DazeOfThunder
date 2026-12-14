@@ -35,10 +35,18 @@
             <div></div>
             <div>
               <div class="tower__name">{{ participant.display_name }}{{ role_badge(participant.role) }}</div>
+              {% if participant.email %}
+                <div class="tower__meta">{{ participant.email }}</div>
+              {% endif %}
             </div>
-            <form method="post" action="/admin/members/{{ participant.id }}/approve">
-              <button type="submit" class="form-submit">Approve</button>
-            </form>
+            <div style="display: flex; gap: var(--space-2);">
+              <form method="post" action="/admin/members/{{ participant.id }}/approve">
+                <button type="submit" class="form-submit">Approve</button>
+              </form>
+              <form method="post" action="/admin/members/{{ participant.id }}/decline">
+                <button type="submit" class="form-submit form-submit--secondary">Decline</button>
+              </form>
+            </div>
           </div>
         {% endfor %}
       {% else %}
@@ -108,11 +116,8 @@
         <div class="stat-card__value">{{ season_name or "No season configured" }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-card__label">Driver Draft</div>
+        <div class="stat-card__label">Driver Draft Order</div>
         <div class="stat-card__value">{{ driver_draft.phase.replace('_', ' ') | title }}</div>
-        {% if driver_draft.phase == 'live' %}
-          <div class="stat-card__meta">{{ driver_draft.picks_made }}/{{ driver_draft.total_picks }} picks</div>
-        {% endif %}
       </div>
       <div class="stat-card">
         <div class="stat-card__label">Constructor Draft</div>
@@ -131,10 +136,11 @@
       <p class="section-label">Schedule the Draft</p>
       <div class="tower form">
         <p class="tower__meta">
-          Shows a "Draft starts in..." countdown in the header on every page,
-          and the draft launches automatically once this time passes —
-          provided a draft order's been saved below. Time is Eastern
-          (matches sim session start times).
+          Shows a "Draft starts in..." countdown in the header on every
+          page, announcing when the live Teammate + Constructor Draft show
+          starts — you still launch it yourself from the Draft page when
+          you're ready to go. Time is Eastern (matches sim session start
+          times).
         </p>
         <form method="post" action="/admin/draft/schedule" class="form">
           <div class="form-field">
@@ -158,10 +164,11 @@
       <p class="section-label">Set Draft Order</p>
       <div class="tower form">
         <p class="tower__meta">
-          Set the pick order for everyone currently signed in. Each round is
-          one pick per person; round 2 snakes back in reverse order. The
-          draft launches on its own at the scheduled time above once an
-          order's saved here — no separate launch step.
+          Set the order for everyone currently signed in — the back half
+          becomes team captains for the Teammate Draft, in that same
+          order, last captain first for the Constructor Naming Draft
+          afterward. No live ceremony for this part; saving the order here
+          is the whole Driver Draft.
         </p>
         <form method="post" action="/admin/draft/set-order" class="form">
           {% for i in range(draft_participants | length) %}
@@ -179,42 +186,6 @@
         </form>
       </div>
     {% endif %}
-
-    <p class="section-label">Import F1 Results</p>
-
-    {% if f1_import_success %}
-      {% if f1_import_success.race_rows == 0 %}
-        <div class="form-notice form-notice--info">
-          No results found yet — those rounds may not have been run.
-        </div>
-      {% else %}
-        <div class="form-notice form-notice--success">
-          Imported {{ f1_import_success.race_rows }} race results
-          {% if f1_import_success.sprint_rows %}+ {{ f1_import_success.sprint_rows }} sprint results{% endif %}
-          {% if f1_import_success.rounds_with_data %}across {{ f1_import_success.rounds_with_data }} rounds{% endif %}
-          — {{ f1_import_success.scored_count }} participants scored.
-        </div>
-      {% endif %}
-    {% endif %}
-
-    <form method="post" action="/admin/f1-results/import-all" class="form">
-      <div class="form-field">
-        <div class="tower__meta">One click — fetches every completed round on the calendar and scores Fantasy F1 for all of them (retroactively counting anything already run, since this beta season's draft happens mid-season). Safe to re-run.</div>
-      </div>
-      <button type="submit" class="form-submit">Import All Rounds So Far</button>
-    </form>
-
-    <form method="post" action="/admin/f1-results/import" class="form">
-      <div class="form-field">
-        <label for="round_number">Or import a single round</label>
-        <select id="round_number" name="round_number" required>
-          {% for race in season_timeline if race.is_past %}
-            <option value="{{ race.round_number }}">Round {{ race.round_number }} — {{ race.race_name }} ({{ race.race_date }})</option>
-          {% endfor %}
-        </select>
-      </div>
-      <button type="submit" class="form-submit">Import Results</button>
-    </form>
 
     <p class="section-label">Upload Race Results</p>
 

@@ -1,5 +1,5 @@
 """
-Seed the NASCAR-style fantasy scoring rules for a season.
+Seed the NASCAR-style Sim Racing scoring rules for a season.
 
 Run from frontend/:
     python -m app.scripts.seed_scoring_rules 2026
@@ -13,7 +13,7 @@ deactivates any other version for that (season, rule_type).
 import argparse
 
 from app.services.draft import get_season_id
-from app.services.fantasy_scoring import (
+from app.services.scoring_rules import (
     DEFAULT_GRID_SIZE,
     DEFAULT_RULE_TYPE,
     DEFAULT_WIN_BONUS,
@@ -38,7 +38,7 @@ def main() -> None:
 
     season_id = get_season_id(args.season)
     if not season_id:
-        print(f"No season named {args.season!r} found — run import_f1_results first.")
+        print(f"No season named {args.season!r} found — create the season row first.")
         return
 
     rows = seed_scoring_rules(

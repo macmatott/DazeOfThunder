@@ -43,6 +43,11 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
         # redirect to "/" but shows at most once.
         request.state.auth_error = session.pop("auth_error", None)
 
+        # Same one-shot pattern, for /auth/join's "league is full" case —
+        # kept separate from auth_error since sign-in itself succeeded
+        # there; only joining the roster didn't.
+        request.state.join_error = session.pop("join_error", None)
+
         # In-memory-cached (see app/services/youtube.py) so this never
         # blocks this request — a stale/cold cache just kicks off its own
         # refresh in the background and this request sees the last-known
@@ -55,7 +60,7 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
 
         # The Supabase access token itself only lives ~1hr — without this,
         # anyone idle (or asleep) longer than that gets silently signed out
-        # and has to redo Discord OAuth. Swap it for a fresh one via the
+        # and has to log in again. Swap it for a fresh one via the
         # long-lived refresh_token instead of treating this as a real logout.
         if expires_at and session.get("refresh_token") and expires_at <= time.time() + REFRESH_LEEWAY_SECONDS:
             refreshed = await refresh_session_deduped(session["refresh_token"])
@@ -80,8 +85,8 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
             request.state.current_user = None
             # Only clear a *stale* auth session (expires_at was set, but has
             # passed) — never touch the rest of the session, since it may be
-            # mid-login (oauth_verifier, set by /auth/login and read by
-            # /auth/callback moments later on the very next request).
+            # mid-flow (e.g. reset_access_token/reset_refresh_token, set by
+            # /auth/reset-password's GET and read by its POST moments later).
             if expires_at:
                 for key in AUTH_SESSION_KEYS:
                     session.pop(key, None)

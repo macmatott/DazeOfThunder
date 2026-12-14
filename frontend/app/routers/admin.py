@@ -1,10 +1,9 @@
-import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.services.constructor_draft import get_constructor_draft_summary
-from app.services.discord_webhooks import notify_fantasy_round, notify_sim_round
+from app.services.discord_webhooks import notify_sim_round
 from app.services.draft import (
     format_draft_scheduled_at_local,
     get_driver_draft_summary,
@@ -15,12 +14,7 @@ from app.services.draft import (
     save_draft_order,
     set_draft_scheduled_at,
 )
-from app.services.f1_ingest import import_season
 from app.services.f1_schedule import get_season_timeline
-from app.services.fantasy_scoring import (
-    MultipleActiveScoringRuleVersionsError,
-    ScoringRulesNotSeededError,
-)
 from app.services.iracing_ingest import (
     DuplicateEventError,
     JsonParseError,
@@ -30,7 +24,6 @@ from app.services.iracing_ingest import (
 )
 from app.services.standings import (
     get_constructor_standings,
-    get_formula_fantasy_standings,
     get_sim_only_standings,
 )
 from app.services.participants import (
@@ -38,6 +31,7 @@ from app.services.participants import (
     ROLE_MEMBER,
     ROLE_OWNER,
     approve_participant,
+    decline_participant,
     get_participant,
     list_all_participants,
     list_pending_participants,
@@ -59,7 +53,7 @@ from app.services.team_events import (
 router = APIRouter(prefix="/admin")
 templates = Jinja2Templates(directory="app/templates")
 
-CURRENT_SEASON = "2026"
+CURRENT_SEASON = "2027"
 
 ADMIN_TABS = ("site", "league", "team-events")
 DEFAULT_ADMIN_TAB = "site"
@@ -84,7 +78,6 @@ def _build_hub_context(request: Request, active_tab: str = DEFAULT_ADMIN_TAB) ->
         "viewer_participant_id": request.state.current_user["participant_id"],
         "admin_action_error": None,
         "upload_success": None,
-        "f1_import_success": None,
         "team_events": list_all_events(),
         "event_action_error": None,
     }
@@ -184,6 +177,17 @@ def approve(request: Request, participant_id: str):
     return RedirectResponse("/admin?tab=site", status_code=303)
 
 
+@router.post("/members/{participant_id}/decline")
+def decline(request: Request, participant_id: str):
+    if not request.state.current_user:
+        return RedirectResponse("/auth/login")
+    if not request.state.current_user.get("is_admin"):
+        return RedirectResponse("/")
+
+    decline_participant(participant_id)
+    return RedirectResponse("/admin?tab=site", status_code=303)
+
+
 @router.post("/members/{participant_id}/set-role")
 def set_role(request: Request, participant_id: str, role: str = Form(...)):
     if not request.state.current_user:
@@ -243,7 +247,6 @@ def upload_race_results(
     # capture the "before" side for the Discord post's rank movement.
     sim_before = get_sim_only_standings(season_id) if season_id else []
     constructors_before = get_constructor_standings(season_id) if season_id else []
-    overall_before = get_formula_fantasy_standings(season_id) if season_id else []
 
     try:
         summary = import_race_json(
@@ -267,90 +270,10 @@ def upload_race_results(
             round_name or f"Round {ff_round_number}",
             sim_before=sim_before,
             constructors_before=constructors_before,
-            overall_before=overall_before,
         )
 
     context = _build_hub_context(request, active_tab="league")
     context["upload_success"] = summary
-    return templates.TemplateResponse(request, "admin_hub.html", context)
-
-
-def _score_and_notify_rounds(season_id: str | None, summaries: list[dict]) -> list[dict]:
-    """Scores every round with real data (skips any with 0 rows — an
-    unreleased/unpopulated round on the schedule) and posts one Discord
-    message per round to the Fantasy + Overall webhooks — called by both
-    the single-round and "import all" routes, so a full backfill posts
-    one message per round rather than a bulk summary."""
-    if not season_id:
-        return []
-    timeline = get_season_timeline(int(CURRENT_SEASON))
-    scored: list[dict] = []
-    for s in summaries:
-        if not (s["race_rows"] or s["sprint_rows"]):
-            continue
-        round_label = next(
-            (r["race_name"] for r in timeline if r["round_number"] == s["round"]),
-            f"Round {s['round']}",
-        )
-        scored.extend(notify_fantasy_round(season_id, s["round"], round_label))
-    return scored
-
-
-@router.post("/f1-results/import")
-def import_f1_results(request: Request, round_number: int = Form(...)):
-    if not request.state.current_user:
-        return RedirectResponse("/auth/login")
-    if not request.state.current_user.get("is_admin"):  # Owner or Admin, both allowed
-        return RedirectResponse("/")
-
-    try:
-        summaries = import_season(int(CURRENT_SEASON), round_number=round_number)
-        season_id = get_season_id(CURRENT_SEASON)
-        scored = _score_and_notify_rounds(season_id, summaries)
-    except (httpx.HTTPError, ScoringRulesNotSeededError, MultipleActiveScoringRuleVersionsError) as exc:
-        context = _build_hub_context(request, active_tab="league")
-        context["admin_action_error"] = f"Couldn't import F1 results: {exc}"
-        return templates.TemplateResponse(request, "admin_hub.html", context)
-
-    summary = summaries[0] if summaries else {"race_rows": 0, "sprint_rows": 0}
-    context = _build_hub_context(request, active_tab="league")
-    context["f1_import_success"] = {
-        "race_rows": summary["race_rows"],
-        "sprint_rows": summary["sprint_rows"],
-        "scored_count": len(scored),
-    }
-    return templates.TemplateResponse(request, "admin_hub.html", context)
-
-
-@router.post("/f1-results/import-all")
-def import_all_f1_results(request: Request):
-    """One-click backfill — every completed round on the calendar, in one
-    go, then scores Fantasy F1 for all of them (one Discord post per
-    round scored, not a bulk summary — see _score_and_notify_rounds).
-    For this beta season, fantasy scoring is deliberately allowed to
-    apply retroactively (see conversation) rather than being scoped to
-    rounds after the draft."""
-    if not request.state.current_user:
-        return RedirectResponse("/auth/login")
-    if not request.state.current_user.get("is_admin"):  # Owner or Admin, both allowed
-        return RedirectResponse("/")
-
-    try:
-        summaries = import_season(int(CURRENT_SEASON))
-        season_id = get_season_id(CURRENT_SEASON)
-        scored = _score_and_notify_rounds(season_id, summaries)
-    except (httpx.HTTPError, ScoringRulesNotSeededError, MultipleActiveScoringRuleVersionsError) as exc:
-        context = _build_hub_context(request, active_tab="league")
-        context["admin_action_error"] = f"Couldn't import F1 results: {exc}"
-        return templates.TemplateResponse(request, "admin_hub.html", context)
-
-    context = _build_hub_context(request, active_tab="league")
-    context["f1_import_success"] = {
-        "race_rows": sum(s["race_rows"] for s in summaries),
-        "sprint_rows": sum(s["sprint_rows"] for s in summaries),
-        "rounds_with_data": sum(1 for s in summaries if s["race_rows"] or s["sprint_rows"]),
-        "scored_count": len(scored),
-    }
     return templates.TemplateResponse(request, "admin_hub.html", context)
 
 
