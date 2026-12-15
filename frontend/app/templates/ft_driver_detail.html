@@ -4,7 +4,7 @@
 {% block content %}
   {% include "_league_banner.html" %}
 
-  <a href="/formula-fantasy/drivers" class="driver-back-link"><span aria-hidden="true">←</span> All Drivers</a>
+  <a href="/formula-tour/drivers" class="driver-back-link"><span aria-hidden="true">←</span> All Drivers</a>
 
   <div class="driver-hero" style="--team-color: {{ team.color if team else 'var(--color-surface-raised)' }};">
     <span class="driver-hero__photo" style="background-image: url('{{ photo_url }}')"></span>
@@ -17,7 +17,7 @@
         {% if team %}{{ team.name }}{% else %}Unassigned{% endif %}
         {% if driver.car_number %}<span class="driver-hero__meta-sep">·</span>#{{ driver.car_number }}{% endif %}
       </p>
-      <a href="/formula-fantasy/standings?tab=sim" class="form-submit driver-hero__cta">See Standings</a>
+      <a href="/formula-tour/standings?tab=sim" class="form-submit driver-hero__cta">See Standings</a>
     </div>
   </div>
 

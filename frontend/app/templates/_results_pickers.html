@@ -12,7 +12,7 @@
    there is falsy, so listing's "All" just works without it. #}
 {% if seasons %}
   <div class="results-pickers">
-    <form method="get" action="/formula-fantasy/results" class="results-picker-form">
+    <form method="get" action="/formula-tour/results" class="results-picker-form">
       <select name="season" class="round-jump" aria-label="Season" onchange="this.form.submit()">
         {% for s in seasons %}
           <option value="{{ s }}"{% if s == selected_season %} selected{% endif %}>{{ s }}</option>
@@ -23,11 +23,11 @@
       <select
         class="round-jump"
         aria-label="Grand Prix"
-        onchange="window.location.href = this.value || '/formula-fantasy/results?season={{ selected_season }}'"
+        onchange="window.location.href = this.value || '/formula-tour/results?season={{ selected_season }}'"
       >
         <option value=""{% if not current_round %} selected{% endif %}>All</option>
         {% for race in gp_races %}
-          <option value="/formula-fantasy/results/{{ selected_season }}/{{ race.round_number }}"{% if race.round_number == current_round %} selected{% endif %}>{{ race.country or race.race_name }}</option>
+          <option value="/formula-tour/results/{{ selected_season }}/{{ race.round_number }}"{% if race.round_number == current_round %} selected{% endif %}>{{ race.country or race.race_name }}</option>
         {% endfor %}
       </select>
     {% endif %}

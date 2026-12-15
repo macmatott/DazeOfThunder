@@ -24,7 +24,7 @@ def schedule_page(request: Request):
     # list_upcoming_events already marks the soonest event is_next=True
     # and attaches its countdown/countdown_target — see
     # team_events.py::event_countdown_target — for the page's own
-    # "Next Team Event" banner, same pattern as the Formula Fantasy
+    # "Next Team Event" banner, same pattern as the Formula Tour
     # schedule page's "Next Sim Race" one.
     next_event = next((e for e in events if e.get("is_next")), None)
     return templates.TemplateResponse(

@@ -1,12 +1,12 @@
 {# Site-wide header banner — polled by base.html every 60s via
-   /partials/draft-countdown. The Formula Fantasy dropdown has no
+   /partials/draft-countdown. The Formula Tour dropdown has no
    "Draft" link, so this is the main way members reach the draft page
    — it switches from a countdown to a "it's live" link once launched,
    rather than disappearing, and only renders nothing pre-launch with
    no scheduled date set. #}
 {% if countdown %}
   <div class="draft-countdown-bar">
-    <a href="/formula-fantasy/draft">
+    <a href="/formula-tour/draft">
       {% if countdown.is_live %}
         🏁 The draft is live — jump in!
       {% else %}

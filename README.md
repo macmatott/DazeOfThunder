@@ -1,4 +1,4 @@
-# Formula Fantasy
+# Formula Tour
 
 A private F1-themed fantasy sports + iRacing league platform for friends.
 Hosted at **dazeofthunder.com**.

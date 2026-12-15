@@ -6,7 +6,7 @@
   <div class="home-hero">
     <img src="/static/img/badge.png" alt="Daze of Thunder" class="home-hero__badge">
     <h1 class="page-title home-hero__title">Welcome to <span class="home-hero__word--gold">Daze</span> of <span class="home-hero__word--blue">Thunder</span></h1>
-    <p class="ff-intro">
+    <p class="ft-intro">
       Daze of Thunder is our iRacing team — a crew of personal friends racing
       everything from ovals to formula cars to sports cars, across all kinds
       of formats. We come together for endurance races and special events as
@@ -29,20 +29,20 @@
       </div>
       <a href="/schedule" class="form-submit">See Upcoming Team Events</a>
     </div>
-    <div class="trophy-card trophy-card--has-bg" style="--row-bg: url('/static/img/formula-fantasy-bg.jpg')">
+    <div class="trophy-card trophy-card--has-bg" style="--row-bg: url('/static/img/formula-tour-bg.jpg')">
       <svg class="trophy-card__icon" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"/>
         <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"/>
         <path d="M12 13v3M9 20h6M9.5 20 10 17.5h4l.5 2.5"/>
       </svg>
-      <div class="trophy-card__title">Formula Fantasy</div>
+      <div class="trophy-card__title">Formula Tour</div>
       <div class="trophy-card__body">
         Just for fun, some of us also run a season-long iRacing league on
         the side — paired up as Constructor teams, racing each other
         alongside the real F1 calendar, with the Drivers' and Constructors'
         Championships on the line.
       </div>
-      <a href="/formula-fantasy/how-it-works" class="form-submit">Explore Formula Fantasy</a>
+      <a href="/formula-tour/how-it-works" class="form-submit">Explore Formula Tour</a>
     </div>
   </div>
 
@@ -83,7 +83,7 @@
 
   <p class="section-label">League Standings</p>
   <div class="card-grid">
-    <a href="/formula-fantasy/standings?tab=sim" class="stat-card stat-card--clickable">
+    <a href="/formula-tour/standings?tab=sim" class="stat-card stat-card--clickable">
       <svg class="stat-card__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/>
         <circle cx="12" cy="12" r="2.5"/>
@@ -94,7 +94,7 @@
         {% if sim_racing_leader %}{{ sim_racing_leader.display_name }}{{ role_badge(sim_racing_leader.role) }}{% else %}—{% endif %}
       </div>
     </a>
-    <a href="/formula-fantasy/standings?tab=constructors" class="stat-card stat-card--clickable">
+    <a href="/formula-tour/standings?tab=constructors" class="stat-card stat-card--clickable">
       <svg class="stat-card__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <circle cx="8.5" cy="8" r="3"/>
         <circle cx="16" cy="9" r="2.5"/>
@@ -110,7 +110,7 @@
   {# Every race here is by definition not yet run (get_upcoming_races
      only returns future ones), so this always prefers the sharp photo
      over the blurred one when a track has one — same rule as the
-     schedule page's rows, see ff_schedule.html's race_row. #}
+     schedule page's rows, see ft_schedule.html's race_row. #}
   {% set next_race_bg = (next_race.track_background_sharp_url or next_race.track_background_url) if next_race else none %}
   <div
     class="stat-card stat-card--wide{% if next_race_bg %} stat-card--has-bg{% endif %}"
@@ -156,7 +156,7 @@
       </div>
     {% endif %}
     <div class="stat-card__cta">
-      <a href="/formula-fantasy/schedule" class="form-submit">See League Schedule</a>
+      <a href="/formula-tour/schedule" class="form-submit">See League Schedule</a>
     </div>
   </div>
 {% endblock %}

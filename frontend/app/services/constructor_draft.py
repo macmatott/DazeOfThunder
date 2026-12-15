@@ -799,7 +799,7 @@ def build_constructor_draft_context(season_id: str, viewer_participant_id: str |
 
 
 def build_combined_draft_context(season_id: str, viewer_participant_id: str | None) -> dict:
-    """Everything /formula-fantasy/draft needs to render both halves of
+    """Everything /formula-tour/draft needs to render both halves of
     the merged Driver + Constructor draft flow in one call — used by
     both the page route and its polling partial so the "Driver Draft
     finished, reveal the Constructor Draft" transition updates live for

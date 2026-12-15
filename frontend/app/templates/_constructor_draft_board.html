@@ -63,7 +63,7 @@
             <button
               type="button"
               class="draft-pick-btn__action"
-              hx-post="/formula-fantasy/draft/pick-teammate"
+              hx-post="/formula-tour/draft/pick-teammate"
               hx-vals='{"partner_participant_id": "{{ p.id }}"}'
               hx-target="#draft-board"
               hx-swap="innerHTML"
@@ -80,7 +80,7 @@
     {% endif %}
   {% elif phase == 'pairing' and is_owner %}
     <div class="tower__empty">
-      <form method="post" action="/formula-fantasy/draft/launch-naming">
+      <form method="post" action="/formula-tour/draft/launch-naming">
         <button type="submit" class="form-submit">Launch Naming Draft</button>
       </form>
     </div>
@@ -104,7 +104,7 @@
             <button
               type="button"
               class="draft-pick-btn__action"
-              hx-post="/formula-fantasy/draft/pick-name"
+              hx-post="/formula-tour/draft/pick-name"
               hx-vals='{"name": "{{ c.name }}"}'
               hx-target="#draft-board"
               hx-swap="innerHTML"

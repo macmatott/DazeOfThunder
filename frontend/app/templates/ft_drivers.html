@@ -5,7 +5,7 @@
   {% include "_league_banner.html" %}
   <div class="drivers-intro">
     <h1 class="page-title">League Drivers 2026</h1>
-    <p class="page-subtitle">Find the current Formula Fantasy drivers for the 2026 season</p>
+    <p class="page-subtitle">Find the current Formula Tour drivers for the 2026 season</p>
   </div>
 
   {% if drivers %}
@@ -13,7 +13,7 @@
       {% for d in drivers %}
         <a
           class="driver-card"
-          href="/formula-fantasy/drivers/{{ d.id }}"
+          href="/formula-tour/drivers/{{ d.id }}"
           style="--team-color: {{ d.team_color or 'var(--color-surface-raised)' }};"
         >
           <span class="driver-card__photo" style="background-image: url('{{ d.photo_url }}')"></span>

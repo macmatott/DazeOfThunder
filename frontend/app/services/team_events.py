@@ -106,7 +106,7 @@ def resolve_track_background_sharp_url(track_name: str | None) -> str | None:
     track_background_sharp_url — _team_event_card.html prefers this one
     over the blurred version for any event that isn't past, falling back
     to the blurred version (or nothing) otherwise. Same track art
-    directory as the Formula Fantasy schedule, so a track already
+    directory as the Formula Tour schedule, so a track already
     covered there (e.g. Mount Panorama) picks this up automatically."""
     if not track_name:
         return None
@@ -233,7 +233,7 @@ def list_upcoming_events(viewer_participant_id: str | None = None) -> list[dict]
     )
     events = _enrich_with_rsvps(events, viewer_participant_id)
     # Already ascending by start_date, so the first row is the soonest
-    # — highlighted on /schedule the same way ff_schedule.html marks
+    # — highlighted on /schedule the same way ft_schedule.html marks
     # the next F1 race.
     if events:
         events[0]["is_next"] = True

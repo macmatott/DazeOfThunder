@@ -29,7 +29,7 @@ def _build_page_context(request: Request, *, launch_error: str | None = None) ->
     }
 
 
-@router.get("/formula-fantasy/draft")
+@router.get("/formula-tour/draft")
 def draft_page(request: Request):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
@@ -37,19 +37,19 @@ def draft_page(request: Request):
     return templates.TemplateResponse(request, "draft.html", _build_page_context(request))
 
 
-@router.get("/formula-fantasy/constructor-draft")
+@router.get("/formula-tour/constructor-draft")
 def constructor_draft_redirect():
     # Retired as a standalone page — the Constructor Draft is now the
-    # second half of the combined /formula-fantasy/draft flow.
-    return RedirectResponse("/formula-fantasy/draft", status_code=301)
+    # second half of the combined /formula-tour/draft flow.
+    return RedirectResponse("/formula-tour/draft", status_code=301)
 
 
-@router.post("/formula-fantasy/draft/launch-pairing")
+@router.post("/formula-tour/draft/launch-pairing")
 def launch_pairing(request: Request):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
     if not request.state.current_user.get("is_owner"):
-        return RedirectResponse("/formula-fantasy/draft")
+        return RedirectResponse("/formula-tour/draft")
 
     season_id = get_season_id(CURRENT_SEASON)
     participant_id = request.state.current_user["participant_id"]
@@ -61,15 +61,15 @@ def launch_pairing(request: Request):
             request, "draft.html", _build_page_context(request, launch_error=str(exc))
         )
 
-    return RedirectResponse("/formula-fantasy/draft", status_code=303)
+    return RedirectResponse("/formula-tour/draft", status_code=303)
 
 
-@router.post("/formula-fantasy/draft/launch-naming")
+@router.post("/formula-tour/draft/launch-naming")
 def launch_naming(request: Request):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
     if not request.state.current_user.get("is_owner"):
-        return RedirectResponse("/formula-fantasy/draft")
+        return RedirectResponse("/formula-tour/draft")
 
     season_id = get_season_id(CURRENT_SEASON)
     participant_id = request.state.current_user["participant_id"]
@@ -81,10 +81,10 @@ def launch_naming(request: Request):
             request, "draft.html", _build_page_context(request, launch_error=str(exc))
         )
 
-    return RedirectResponse("/formula-fantasy/draft", status_code=303)
+    return RedirectResponse("/formula-tour/draft", status_code=303)
 
 
-@router.post("/formula-fantasy/draft/pick-teammate")
+@router.post("/formula-tour/draft/pick-teammate")
 def pick_teammate(request: Request, partner_participant_id: str = Form(...)):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
@@ -100,7 +100,7 @@ def pick_teammate(request: Request, partner_participant_id: str = Form(...)):
     return templates.TemplateResponse(request, "_draft_content.html", _build_page_context(request))
 
 
-@router.post("/formula-fantasy/draft/pick-name")
+@router.post("/formula-tour/draft/pick-name")
 def pick_name(request: Request, name: str = Form(...)):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")

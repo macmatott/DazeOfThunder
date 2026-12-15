@@ -6,12 +6,12 @@
       ("constructors", "Constructors' Championship"),
     ] %}
       <a
-        href="/formula-fantasy/standings?tab={{ key }}"
+        href="/formula-tour/standings?tab={{ key }}"
         hx-get="/partials/standings-tab?tab={{ key }}"
         hx-target="#standings-wrap"
         hx-swap="outerHTML"
         hx-sync="#standings-wrap:replace"
-        hx-push-url="/formula-fantasy/standings?tab={{ key }}"
+        hx-push-url="/formula-tour/standings?tab={{ key }}"
         class="standings-tabs__link{% if active_tab == key %} standings-tabs__link--active{% endif %}"
         {% if active_tab == key %}aria-current="page"{% endif %}
       >

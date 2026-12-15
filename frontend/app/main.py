@@ -1,5 +1,5 @@
 """
-Formula Fantasy website — FastAPI + Jinja2 + HTMX, no build step, no JS
+Formula Tour website — FastAPI + Jinja2 + HTMX, no build step, no JS
 framework. Run with: uvicorn app.main:app --reload (from frontend/).
 """
 
@@ -11,7 +11,7 @@ from app.config import settings
 from app.middleware import CurrentUserMiddleware
 from app.routers import admin, auth, draft, internal, pages, partials, team_events
 
-app = FastAPI(title="Daze of Thunder — Formula Fantasy")
+app = FastAPI(title="Daze of Thunder — Formula Tour")
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
@@ -39,7 +39,7 @@ app.add_middleware(CurrentUserMiddleware)
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key,
-    session_cookie="ff_session",
+    session_cookie="ft_session",
     same_site="lax",
     https_only=settings.environment == "production",
 )

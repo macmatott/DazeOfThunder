@@ -5,7 +5,7 @@
   {% include "_league_banner.html" %}
   <div class="teams-intro">
     <h1 class="page-title">League Teams {{ season }}</h1>
-    <p class="page-subtitle">Find the current Formula Fantasy teams for the {{ season }} season</p>
+    <p class="page-subtitle">Find the current Formula Tour teams for the {{ season }} season</p>
   </div>
 
   {% if teams %}
@@ -13,7 +13,7 @@
       {% for team in teams %}
         <a
           class="team-card"
-          href="/formula-fantasy/teams/{{ team.id }}"
+          href="/formula-tour/teams/{{ team.id }}"
           style="--team-color: {{ team.color or 'var(--color-surface-raised)' }}; --team-color-2: {{ team.secondary_color or team.color or 'var(--color-surface-raised)' }};"
         >
           <div class="team-card__header">

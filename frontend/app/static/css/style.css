@@ -590,7 +590,7 @@ main.main--wide {
   margin: 0 0 var(--space-5) 0;
 }
 
-.ff-intro {
+.ft-intro {
   max-width: 640px;
   color: var(--color-text);
   font-size: 1rem;
@@ -654,7 +654,7 @@ main.main--wide {
   color: var(--color-accent-blue);
 }
 
-.home-hero .ff-intro {
+.home-hero .ft-intro {
   margin: 0 auto;
 }
 
@@ -694,9 +694,9 @@ main.main--wide {
   gap: var(--space-5);
 }
 
-/* Fill the column instead of being capped at .ff-intro's usual 640px;
+/* Fill the column instead of being capped at .ft-intro's usual 640px;
    its own bottom margin still stands, for the gap before the tower. */
-.scoring-columns .ff-intro {
+.scoring-columns .ft-intro {
   max-width: none;
 }
 
@@ -832,7 +832,7 @@ main.main--wide {
   margin-top: var(--space-4);
 }
 
-/* Homepage's "Also This Season" Formula Fantasy card, same
+/* Homepage's "Also This Season" Formula Tour card, same
    image-behind-a-darkening-gradient treatment as .stat-card--has-bg. */
 .trophy-card--has-bg {
   background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.85)), var(--row-bg);
@@ -1334,7 +1334,7 @@ main.main--wide {
 /* Holds one or two .sim-countdown__section blocks — a page counting
    down to just one thing (Team Events' next-event banner) gets a
    single section with no heading, same look as before this existed;
-   the Formula Fantasy schedule page's banner passes two (sim race +
+   the Formula Tour schedule page's banner passes two (sim race +
    real F1 race), each labeled, side by side. */
 .sim-countdown__group {
   display: flex;
@@ -2245,7 +2245,7 @@ a.race-row:not(.race-row--has-bg):hover {
 }
 
 /* Homepage's Next Race card, same track-background-behind-logo
-   treatment as the Formula Fantasy schedule page's Race column. */
+   treatment as the Formula Tour schedule page's Race column. */
 .stat-card--has-bg {
   background-image: linear-gradient(90deg, rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.85)), var(--row-bg);
   background-size: cover;
@@ -2268,8 +2268,8 @@ a.race-row:not(.race-row--has-bg):hover {
 
 /* ── Results link (Schedule page) ────────────────────────────
    A round with a real import (sim or F1) is a plain link to that
-   round's own page under /formula-fantasy/results — see race_row in
-   ff_schedule.html. .race-row-results/__scroll are still shared with
+   round's own page under /formula-tour/results — see race_row in
+   ft_schedule.html. .race-row-results/__scroll are still shared with
    that page's own table markup (see sim_results_table/f1_results_table
    in _macros.html), not schedule-specific despite the name. */
 
@@ -2777,7 +2777,7 @@ a.race-row:not(.race-row--has-bg):hover {
   margin-top: var(--space-3);
 }
 
-/* Formula Fantasy schedule: the toggle sits inline in a .tower row
+/* Formula Tour schedule: the toggle sits inline in a .tower row
    list rather than as a standalone page section, so it needs the same
    row padding as .schedule-row instead of the page-level bottom
    margin used on Team Events. */
@@ -3165,7 +3165,7 @@ a.race-row:not(.race-row--has-bg):hover {
    desktop/tablet-landscape CSS above is completely untouched. Ordered
    critical -> high -> medium per the mobile-responsiveness audit. */
 
-/* High: the topbar's nav boxes (Team Events, Formula Fantasy, Discord,
+/* High: the topbar's nav boxes (Team Events, Formula Tour, Discord,
    avatar) stop fitting on one line well above the phone breakpoint —
    narrow laptops and split-screen windows around 770-830px already
    overflow. Give this its own wider breakpoint rather than folding it

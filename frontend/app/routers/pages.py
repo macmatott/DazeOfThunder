@@ -128,20 +128,20 @@ async def dashboard(request: Request):
     )
 
 
-@router.get("/formula-fantasy")
-def formula_fantasy_landing(request: Request):
-    # The nav's Formula Fantasy box is a dropdown-only trigger now, but old
+@router.get("/formula-tour")
+def formula_tour_landing(request: Request):
+    # The nav's Formula Tour box is a dropdown-only trigger now, but old
     # links/bookmarks to the bare URL should still land somewhere real.
-    return RedirectResponse("/formula-fantasy/how-it-works")
+    return RedirectResponse("/formula-tour/how-it-works")
 
 
-@router.get("/formula-fantasy/how-it-works")
-def formula_fantasy_how_it_works(request: Request):
-    return templates.TemplateResponse(request, "ff_how_it_works.html", {})
+@router.get("/formula-tour/how-it-works")
+def formula_tour_how_it_works(request: Request):
+    return templates.TemplateResponse(request, "ft_how_it_works.html", {})
 
 
-@router.get("/formula-fantasy/schedule")
-def ff_schedule(request: Request, season: int | None = None):
+@router.get("/formula-tour/schedule")
+def ft_schedule(request: Request, season: int | None = None):
     seasons, selected_season = _resolve_active_season(season)
     races = get_season_timeline(int(selected_season))
     next_sim_race = next((r for r in races if r["is_next_sim_race"]), None)
@@ -151,7 +151,7 @@ def ff_schedule(request: Request, season: int | None = None):
 
     return templates.TemplateResponse(
         request,
-        "ff_schedule.html",
+        "ft_schedule.html",
         {
             "seasons": seasons,
             "season": selected_season,
@@ -173,25 +173,25 @@ def _points_table_or_empty(season_id: str | None, rule_type: str) -> list[tuple[
     return sorted(table.items())
 
 
-@router.get("/formula-fantasy/scoring")
-def ff_scoring(request: Request):
+@router.get("/formula-tour/scoring")
+def ft_scoring(request: Request):
     season_id = get_season_id(str(CURRENT_SEASON))
     return templates.TemplateResponse(
         request,
-        "ff_scoring.html",
+        "ft_scoring.html",
         {"sim_points": _points_table_or_empty(season_id, "sim_racing")},
     )
 
 
-@router.get("/formula-fantasy/standings")
-def ff_standings(request: Request, tab: str = "sim"):
+@router.get("/formula-tour/standings")
+def ft_standings(request: Request, tab: str = "sim"):
     if tab not in STANDINGS_TABS:
         tab = "sim"
     season_id = get_season_id(str(CURRENT_SEASON))
     rows, progression = get_standings_rows(tab, season_id)
     return templates.TemplateResponse(
         request,
-        "ff_standings.html",
+        "ft_standings.html",
         {"active_tab": tab, "rows": rows, "progression": progression, "empty_copy": TAB_EMPTY_COPY[tab]},
     )
 
@@ -223,14 +223,14 @@ def _completed_sim_races(season: int) -> list[dict]:
     return [r for r in races if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
 
 
-@router.get("/formula-fantasy/results")
-def ff_results(request: Request, season: int | None = None):
+@router.get("/formula-tour/results")
+def ft_results(request: Request, season: int | None = None):
     seasons, selected_season = _resolve_active_season(season)
     races = _completed_sim_races(int(selected_season))
 
     return templates.TemplateResponse(
         request,
-        "ff_results.html",
+        "ft_results.html",
         {
             "seasons": seasons,
             "selected_season": selected_season,
@@ -240,8 +240,8 @@ def ff_results(request: Request, season: int | None = None):
     )
 
 
-@router.get("/formula-fantasy/results/{season}/{round_number}")
-def ff_result_detail(request: Request, season: int, round_number: int):
+@router.get("/formula-tour/results/{season}/{round_number}")
+def ft_result_detail(request: Request, season: int, round_number: int):
     seasons, selected_season = _resolve_active_season(season)
     races = _completed_sim_races(int(selected_season))
     race = next((r for r in races if r["round_number"] == round_number), None)
@@ -250,7 +250,7 @@ def ff_result_detail(request: Request, season: int, round_number: int):
 
     return templates.TemplateResponse(
         request,
-        "ff_result_detail.html",
+        "ft_result_detail.html",
         {
             "race": race,
             "seasons": seasons,
@@ -271,8 +271,8 @@ def _split_display_name(display_name: str) -> tuple[str, str]:
     return "", display_name
 
 
-@router.get("/formula-fantasy/drivers")
-def ff_drivers(request: Request):
+@router.get("/formula-tour/drivers")
+def ft_drivers(request: Request):
     season_id = get_season_id(str(CURRENT_SEASON))
     teams = get_pairs(season_id) if season_id else []
     drivers = []
@@ -291,11 +291,11 @@ def ff_drivers(request: Request):
                     "photo_url": participant_photo_url(member["display_name"]),
                 }
             )
-    return templates.TemplateResponse(request, "ff_drivers.html", {"drivers": drivers})
+    return templates.TemplateResponse(request, "ft_drivers.html", {"drivers": drivers})
 
 
-@router.get("/formula-fantasy/drivers/{participant_id}")
-def ff_driver_detail(request: Request, participant_id: str):
+@router.get("/formula-tour/drivers/{participant_id}")
+def ft_driver_detail(request: Request, participant_id: str):
     season_id = get_season_id(str(CURRENT_SEASON))
     teams = get_pairs(season_id) if season_id else []
     driver = None
@@ -315,7 +315,7 @@ def ff_driver_detail(request: Request, participant_id: str):
 
     return templates.TemplateResponse(
         request,
-        "ff_driver_detail.html",
+        "ft_driver_detail.html",
         {
             "season": CURRENT_SEASON,
             "driver": driver,
@@ -329,8 +329,8 @@ def ff_driver_detail(request: Request, participant_id: str):
     )
 
 
-@router.get("/formula-fantasy/teams")
-def ff_teams(request: Request):
+@router.get("/formula-tour/teams")
+def ft_teams(request: Request):
     season_id = get_season_id(str(CURRENT_SEASON))
     teams = get_pairs(season_id) if season_id else []
     for team in teams:
@@ -339,11 +339,11 @@ def ff_teams(request: Request):
             member["first_name"] = first_name
             member["last_name"] = last_name
             member["photo_url"] = participant_photo_url(member["display_name"])
-    return templates.TemplateResponse(request, "ff_teams.html", {"season": CURRENT_SEASON, "teams": teams})
+    return templates.TemplateResponse(request, "ft_teams.html", {"season": CURRENT_SEASON, "teams": teams})
 
 
-@router.get("/formula-fantasy/teams/{team_id}")
-def ff_team_detail(request: Request, team_id: str):
+@router.get("/formula-tour/teams/{team_id}")
+def ft_team_detail(request: Request, team_id: str):
     season_id = get_season_id(str(CURRENT_SEASON))
     teams = get_pairs(season_id) if season_id else []
     team = next((t for t in teams if t["id"] == team_id), None)
@@ -358,7 +358,7 @@ def ff_team_detail(request: Request, team_id: str):
 
     return templates.TemplateResponse(
         request,
-        "ff_team_detail.html",
+        "ft_team_detail.html",
         {
             "season": CURRENT_SEASON,
             "team": team,

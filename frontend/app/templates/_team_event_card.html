@@ -5,7 +5,7 @@
    self-contained (no base.html deps), same rule as the draft partials. #}
 {% from "_macros.html" import finish_position_cell, role_badge %}
 {# Sharp (unblurred) track photo for anything not yet run, blurred for
-   anything already run — same rule as the Formula Fantasy schedule page,
+   anything already run — same rule as the Formula Tour schedule page,
    see f1_schedule.py's track_background_sharp_url. is_past comes from
    the including template's scope (schedule.html). #}
 {% set effective_track_bg = (event.track_background_sharp_url if not is_past else none) or event.track_background_url %}

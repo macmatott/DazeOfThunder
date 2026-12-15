@@ -1,5 +1,5 @@
 """
-F1 schedule data for the Formula Fantasy section. `get_upcoming_races`
+F1 schedule data for the Formula Tour section. `get_upcoming_races`
 and `get_season_timeline` read each season's real-world Grand Prix
 calendar from a static table (STATIC_RACE_CALENDAR_BY_SEASON) — this used
 to be a live Jolpica-F1 fetch, but the only thing that ever needed live,

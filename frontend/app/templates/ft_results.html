@@ -21,7 +21,7 @@
       </div>
       {% for race in races %}
         {% set winner = race.sim_session_detail.results[0] %}
-        <a class="results-row" href="/formula-fantasy/results/{{ selected_season }}/{{ race.round_number }}">
+        <a class="results-row" href="/formula-tour/results/{{ selected_season }}/{{ race.round_number }}">
           <span class="results-race">
             {% if race.country_flag_url %}<img src="{{ race.country_flag_url }}" alt="" class="results-race__flag">{% endif %}
             {{ race.country or race.race_name }}

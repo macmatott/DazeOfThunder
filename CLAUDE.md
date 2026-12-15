@@ -1,4 +1,4 @@
-# Formula Fantasy — Project Context
+# Formula Tour — Project Context
 
 Private F1-themed fantasy sports + iRacing league for friends (max 10
 members), hosted at dazeofthunder.com ("Daze of Thunder").
