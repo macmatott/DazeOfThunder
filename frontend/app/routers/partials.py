@@ -15,7 +15,7 @@ from app.services.standings import STANDINGS_TABS, TAB_EMPTY_COPY, get_standings
 router = APIRouter(prefix="/partials")
 templates = Jinja2Templates(directory="app/templates")
 
-DRAFT_SEASON = "2026"
+DRAFT_SEASON = "2027"
 
 
 @router.get("/draft-content")
