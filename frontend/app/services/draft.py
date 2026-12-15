@@ -208,15 +208,19 @@ def compute_draft_countdown(scheduled_at: datetime, now: datetime) -> dict:
     return {"total_seconds": total_seconds, "days": days, "hours": hours, "minutes": minutes}
 
 
+DRAFT_COUNTDOWN_WINDOW_DAYS = 30
+
+
 def get_draft_countdown(season_id: str) -> dict | None:
     """Drives the site-wide header banner — the draft page's nav link was
     removed, so this is the only way most members reach it.
 
     None means show nothing: either no draft_scheduled_at set and the
-    Teammate + Constructor Draft hasn't been launched yet, or it's
-    already finished (see draft_and_constructor_draft_are_both_complete).
-    "is_live" here means that show — the Driver Draft order is set ahead
-    of time by the admin with no ceremony, so it never shows as "live"."""
+    Teammate + Constructor Draft hasn't been launched yet, it's more than
+    DRAFT_COUNTDOWN_WINDOW_DAYS out, or it's already finished (see
+    draft_and_constructor_draft_are_both_complete). "is_live" here means
+    that show — the Driver Draft order is set ahead of time by the admin
+    with no ceremony, so it never shows as "live"."""
     from app.services.constructor_draft import (  # local: constructor_draft.py imports this module too
         get_constructor_draft_state,
     )
@@ -231,10 +235,13 @@ def get_draft_countdown(season_id: str) -> dict | None:
     if not season or not season.get("draft_scheduled_at"):
         return None
     scheduled_at = datetime.fromisoformat(season["draft_scheduled_at"])
+    now = datetime.now(timezone.utc)
+    if (scheduled_at - now) > timedelta(days=DRAFT_COUNTDOWN_WINDOW_DAYS):
+        return None
     return {
         "is_live": False,
         "scheduled_at": scheduled_at,
-        **compute_draft_countdown(scheduled_at, datetime.now(timezone.utc)),
+        **compute_draft_countdown(scheduled_at, now),
     }
 
 
