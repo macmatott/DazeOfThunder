@@ -1,40 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import race_countdown_banner %}
+{% from "_macros.html" import stat_card_countdown %}
 {% block title %}Schedule — Daze of Thunder{% endblock %}
 {% block main_class %}main--wide{% endblock %}
-
-{% macro _race_row_cells(race, effective_bg) %}
-  <span class="race-status-icon" aria-hidden="true">{% if race.is_sim_past %}✓{% else %}●{% endif %}</span>
-  <span class="tower__pos">{{ race.round_number }}</span>
-  <span class="race-track">
-    {% if race.track_image_url %}
-      <span class="race-track__image{% if effective_bg %} race-track__image--logo-only{% endif %}" style="background-image: url('{{ race.track_image_url }}')"></span>
-    {% endif %}
-    <span class="race-track__info">
-      <span class="tower__name">
-        {{ race.race_name }}
-        {% if race.sim_race_canceled_reason %}
-          <span class="race-canceled-badge" title="{{ race.sim_race_canceled_reason }}">Sim Race Canceled</span>
-        {% endif %}
-      </span>
-      {% if race.iracing_track %}
-        <span class="tower__meta">{{ race.iracing_track }}</span>
-      {% endif %}
-    </span>
-  </span>
-  <span class="tower__points">{{ race.sim_date }}</span>
-  <span class="race-detail-cell">
-    {% if race.sim_race_canceled_reason %}
-      <span class="race-detail-strip race-detail-strip--canceled">🚫 {{ race.sim_race_canceled_reason }} &nbsp;·&nbsp; 📅 {{ race.race_date_iso }}</span>
-    {% else %}
-      <span class="race-detail-strip">🌡 {{ race.sim_temperature_f }}°F &nbsp;·&nbsp; ☔ {{ race.sim_conditions }} &nbsp;·&nbsp; {% if race.sim_laps %}🏁 {{ race.sim_laps }} laps &nbsp;·&nbsp; {% endif %}📅 {{ race.race_date_iso }}</span>
-    {% endif %}
-    {% if race.sim_session_detail and race.sim_session_detail.results %}
-      {{ _race_podium(race.sim_session_detail.results) }}
-    {% endif %}
-  </span>
-  <span class="race-row-actions"></span>
-{% endmacro %}
 
 {% macro _race_podium(results) %}
   {% set medals = ["🥇", "🥈", "🥉"] %}
@@ -47,64 +14,167 @@
   </span>
 {% endmacro %}
 
+{% macro _race_card_inner(race, effective_bg) %}
+  <div class="race-card__image"{% if effective_bg %} style="background-image: url('{{ effective_bg }}')"{% endif %}>
+    {% if race.track_image_url %}
+      <span class="race-card__logo" style="background-image: url('{{ race.track_image_url }}')"></span>
+    {% endif %}
+  </div>
+  <div class="race-card__info">
+    <div class="race-card__round">Round {{ race.round_number }}</div>
+    <div class="race-card__title">{{ race.race_name }}</div>
+    <div class="race-card__meta">
+      <span class="race-card__meta-item">📅 {{ race.sim_date }}, 8:30 PM EST</span>
+      {% if race.iracing_track %}<span class="race-card__meta-item">🏎 {{ race.iracing_track }}</span>{% endif %}
+      {% if race.sim_race_canceled_reason %}
+        <span class="race-card__meta-item">🚫 {{ race.sim_race_canceled_reason }}</span>
+      {% elif race.sim_laps %}
+        <span class="race-card__meta-item">🏁 {{ race.sim_laps }} laps</span>
+      {% endif %}
+    </div>
+    {% if race.sim_race_canceled_reason %}
+      <span class="race-card__status race-card__status--canceled" title="{{ race.sim_race_canceled_reason }}">Canceled</span>
+    {% elif race.is_next_sim_race %}
+      <span class="race-card__status race-card__status--next">● Next Race</span>
+    {% elif race.is_sim_past %}
+      <span class="race-card__status race-card__status--past">✓ Complete</span>
+    {% else %}
+      <span class="race-card__status race-card__status--upcoming">Upcoming</span>
+    {% endif %}
+    {% if race.sim_session_detail and race.sim_session_detail.results %}
+      {{ _race_podium(race.sim_session_detail.results) }}
+    {% endif %}
+  </div>
+  <div class="race-card__countdown">
+    {% if race.is_next_sim_race %}
+      {{ stat_card_countdown(
+        sim_countdown,
+        race.sim_datetime.isoformat(),
+        ["days", "hours", "minutes", "seconds"],
+        soon_label=("Sim Race Complete" if sim_race_complete else "Starting any moment")
+      ) }}
+    {% elif not race.is_sim_past and not race.sim_race_canceled_reason %}
+      <div class="race-card__days">{{ (race.sim_datetime - now).days }}</div>
+      <div class="race-card__days-label">Days to go</div>
+    {% endif %}
+  </div>
+{% endmacro %}
+
 {% macro race_row(race) %}
   {# Sharp (unblurred) photo for anything not yet run, blurred for
      anything already run — sharp is opt-in per track (most won't have
      one yet), so this always has the existing blurred photo to fall
      back to. See f1_schedule.py's track_background_sharp_url. #}
   {% set effective_bg = (race.track_background_sharp_url if not race.is_sim_past else none) or race.track_background_url %}
-  {% set row_classes = "race-row schedule-row" ~ (" race-row--past" if race.is_sim_past else "") ~ (" race-row--next" if race.is_next_sim_race else "") ~ (" race-row--has-bg" if effective_bg else "") ~ (" race-row--canceled" if race.sim_race_canceled_reason else "") %}
+  {% set row_classes = "race-card" ~ (" race-card--past" if race.is_sim_past else "") ~ (" race-card--next" if race.is_next_sim_race else "") ~ (" race-card--canceled" if race.sim_race_canceled_reason else "") %}
   {# The full per-driver breakdown now lives on the dedicated Results
-     page — this row just links there instead of expanding inline.
+     page — this card just links there instead of expanding inline.
      Rounds with no sim results yet (nothing's happened, or nothing's
-     been imported) stay a plain, unclickable row. #}
+     been imported) stay a plain, unclickable card. #}
   {% set results_href = none %}
   {% if race.sim_session_detail %}
     {% set results_href = "/formula-tour/results/" ~ season ~ "/" ~ race.round_number %}
   {% endif %}
   {% if results_href %}
-    <a
-      class="{{ row_classes }}"
-      id="round-{{ race.round_number }}"
-      href="{{ results_href }}"
-      {% if effective_bg %}style="--row-bg: url('{{ effective_bg }}')"{% endif %}
-    >{{ _race_row_cells(race, effective_bg) }}</a>
+    <a class="{{ row_classes }}" id="round-{{ race.round_number }}" href="{{ results_href }}">
+      {{ _race_card_inner(race, effective_bg) }}
+    </a>
   {% else %}
-    <div
-      class="{{ row_classes }}"
-      id="round-{{ race.round_number }}"
-      {% if effective_bg %}style="--row-bg: url('{{ effective_bg }}')"{% endif %}
-    >{{ _race_row_cells(race, effective_bg) }}</div>
+    <div class="{{ row_classes }}" id="round-{{ race.round_number }}">
+      {{ _race_card_inner(race, effective_bg) }}
+    </div>
   {% endif %}
 {% endmacro %}
 
 {% block content %}
-  {% include "_league_banner.html" %}
-
-  {% if sim_countdown %}
-    {{ race_countdown_banner(
-      sim_countdown,
-      next_sim_race.sim_datetime.isoformat(),
-      "🏁 Round " ~ next_sim_race.round_number ~ ": " ~ next_sim_race.race_name,
-      soon_label=("Sim Race Complete" if sim_race_complete else "Starting any moment"),
-      heading="Sim Race"
-    ) }}
-  {% endif %}
-
   {% set completed = races | selectattr("is_sim_past") | list | length %}
-  <div class="schedule-header">
-    <div class="schedule-header__titles">
-      <h1 class="page-title">{{ season }} Season Schedule</h1>
-    </div>
-  </div>
 
-  <div class="schedule-meta-grid">
-    <div class="schedule-meta-card schedule-meta-card--highlight">🏆 {{ completed }}/{{ races | length }} Complete</div>
-    <div class="schedule-meta-card">📅 Sundays • 8:30PM EST</div>
-    <div class="schedule-meta-card">🔧 Fixed Setup</div>
-    <div class="schedule-meta-card">🏃 Practice • 7:45PM EST</div>
-    <div class="schedule-meta-card">⏱️ Qualifying: 10 min</div>
-    <div class="schedule-meta-card">🏁 Race: 50% GP</div>
+  <div class="ft-hero ft-hero--has-bg" style="--row-bg: url('/static/img/formula-tour-schedule-bg.jpg')">
+    <div class="ft-hero__info">
+      <img src="/static/img/league-banner.png" alt="Daze of Thunder — Formula Tour" class="ft-hero__banner">
+      <h1 class="page-title ft-hero__subtitle">{{ season }} Season Schedule</h1>
+
+      <div class="ft-hero__facts">
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">📅</span>
+          <div>
+            <div class="ft-hero__fact-label">Race Night</div>
+            <div class="ft-hero__fact-value">Sundays · 8:30 PM EST</div>
+            <div class="ft-hero__fact-sub">Practice opens at 7:45 PM EST</div>
+          </div>
+        </div>
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">🏁</span>
+          <div>
+            <div class="ft-hero__fact-label">Race Format</div>
+            <div class="ft-hero__fact-value">50% GP Race</div>
+            <div class="ft-hero__fact-sub">10 min qualifying</div>
+          </div>
+        </div>
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">🔧</span>
+          <div>
+            <div class="ft-hero__fact-label">Setup</div>
+            <div class="ft-hero__fact-value">Fixed</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ft-hero__facts">
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">🚦</span>
+          <div>
+            <div class="ft-hero__fact-label">Start</div>
+            <div class="ft-hero__fact-value">Standing</div>
+          </div>
+        </div>
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">⛽</span>
+          <div>
+            <div class="ft-hero__fact-label">Pit Strategy</div>
+            <div class="ft-hero__fact-value">Two mandatory pit stops</div>
+          </div>
+        </div>
+        <div class="ft-hero__fact">
+          <span class="ft-hero__fact-icon" aria-hidden="true">🚗</span>
+          <div>
+            <div class="ft-hero__fact-label">Car Choice</div>
+            <div class="ft-hero__fact-value">FIA F4 / Super Formula Lights</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ft-hero__actions">
+        <a href="/formula-tour/how-it-works" class="form-submit">How It Works</a>
+        <a href="/formula-tour/scoring" class="form-submit form-submit--secondary">Scoring</a>
+      </div>
+    </div>
+
+    <div class="ft-hero__cards">
+      {% if next_sim_race %}
+        <div class="ft-hero__card">
+          <div class="ft-hero__card-label">Next Race</div>
+          {% if next_sim_race.track_image_url %}
+            <span class="ft-hero__card-track" style="background-image: url('{{ next_sim_race.track_image_url }}')"></span>
+          {% endif %}
+          <div class="ft-hero__card-date">{{ next_sim_race.sim_date }}</div>
+          {{ stat_card_countdown(
+            sim_countdown,
+            next_sim_race.sim_datetime.isoformat(),
+            ["days", "hours", "minutes", "seconds"],
+            soon_label=("Sim Race Complete" if sim_race_complete else "Starting any moment")
+          ) }}
+        </div>
+      {% endif %}
+      <div class="ft-hero__card">
+        <div class="ft-hero__card-label">Current Season</div>
+        <div class="ft-hero__card-season">{{ season }} Season</div>
+        <div class="ft-hero__progress-track">
+          <div class="ft-hero__progress-fill" style="width: {{ ((completed / (races | length) * 100) if races else 0) }}%"></div>
+        </div>
+        <div class="ft-hero__progress-label">{{ completed }}/{{ races | length }} rounds complete</div>
+      </div>
+    </div>
   </div>
 
   {% if seasons %}
@@ -117,17 +187,8 @@
     </form>
   {% endif %}
 
-  <div class="tower schedule-table-wrap">
+  <div class="race-card-list">
     {% if races %}
-      <div class="schedule-row schedule-row--header">
-        <div></div>
-        <div>WK</div>
-        <div>Race</div>
-        <div>Date</div>
-        <div>Sim Details</div>
-        <div></div>
-      </div>
-
       {% set past_races = races | selectattr("is_sim_past") | list %}
       {% set upcoming_races = races | rejectattr("is_sim_past") | list %}
 

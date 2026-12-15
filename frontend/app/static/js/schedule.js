@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // this file — see ft_schedule.html's scripts block), which generalized
   // this exact logic to work for more than one countdown per page.
 
-  var nextRace = document.querySelector(".race-row--next");
+  var nextRace = document.querySelector(".race-card--next");
   if (nextRace) {
     nextRace.scrollIntoView({ block: "center" });
   }

@@ -159,6 +159,7 @@ def ft_schedule(request: Request, season: int | None = None):
             "next_sim_race": next_sim_race,
             "sim_countdown": sim_countdown,
             "sim_race_complete": sim_race_complete,
+            "now": now,
         },
     )
 

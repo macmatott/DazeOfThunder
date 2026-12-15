@@ -1319,29 +1319,6 @@ main.main--wide {
   outline-offset: 1px;
 }
 
-/* Grid (not flex-wrap) so the two rows share column widths and line up
-   — flex-wrap centers each wrapped row independently, which drifted
-   the second row's boxes out of alignment with the first. */
-.schedule-meta-grid {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.schedule-meta-card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-  border-radius: 8px;
-  padding: var(--space-3) var(--space-5);
-  text-align: center;
-  color: var(--color-text);
-  font-size: 1.05rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .sim-countdown {
   display: flex;
   flex-direction: column;
@@ -1419,33 +1396,201 @@ main.main--wide {
   color: var(--color-text-dim);
 }
 
-.schedule-meta-card--highlight {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: rgba(232, 220, 59, 0.08);
-}
-
-/* ── Race table (Schedule page) ─────────────────────────────
-   A compact grid table. Each row's .schedule-row shares the header's
-   column template so everything lines up. */
-
-.schedule-table-wrap {
-  overflow-x: auto;
-}
-
-.schedule-row {
-  display: grid;
-  grid-template-columns: 2rem 2.75rem 1fr 8.5rem 26rem 1.5rem;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-}
-
-.race-track {
+/* ── Schedule hero (Formula Tour schedule page) ──────────────
+   Banner + key facts on the left, Next Race countdown and season
+   progress cards on the right — same darkening-gradient-over-media
+   treatment as .trophy-card--has-bg/.stat-card--has-bg elsewhere, so a
+   page with no next race yet (hero_bg is none) still reads fine as a
+   flat surface card. */
+.ft-hero {
+  position: relative;
+  border-radius: 8px;
+  background: var(--color-surface);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.ft-hero--has-bg {
+  background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.88)), var(--row-bg);
+  background-size: cover;
+  background-position: center;
+}
+
+.ft-hero__info {
+  flex: 1 1 360px;
+  min-width: 280px;
+}
+
+.ft-hero__banner {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  margin-bottom: var(--space-2);
+}
+
+.ft-hero__subtitle {
+  color: var(--color-text-dim);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 var(--space-4) 0;
+}
+
+.ft-hero--has-bg .ft-hero__subtitle {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.ft-hero__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.ft-hero__fact {
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-2);
-  min-width: 0;
+}
+
+.ft-hero__fact-icon {
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.ft-hero__fact-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+}
+
+.ft-hero--has-bg .ft-hero__fact-label {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.ft-hero__fact-value {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.ft-hero--has-bg .ft-hero__fact-value {
+  color: #fff;
+}
+
+.ft-hero__fact-sub {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+}
+
+.ft-hero--has-bg .ft-hero__fact-sub {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.ft-hero__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ft-hero__cards {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.ft-hero__card {
+  background: rgba(10, 12, 18, 0.6);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  padding: var(--space-3);
+  min-width: 170px;
+  text-align: center;
+}
+
+.ft-hero__card-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-2);
+}
+
+/* Most track logos are wide wordmark banners, not square icons — a
+   square box only lets `contain` use a thin strip across the middle
+   (fit to the box's width, with the rest of the box's height empty).
+   Matching the box to that wide aspect ratio instead lets the logo
+   scale up to the card's actual width. */
+.ft-hero__card-track {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin: 0 auto var(--space-2) auto;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.ft-hero__card-date {
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: var(--space-2);
+}
+
+.ft-hero__card-season {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: var(--space-3);
+}
+
+.ft-hero__progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-rule);
+  overflow: hidden;
+  margin-bottom: var(--space-2);
+}
+
+.ft-hero__progress-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 3px;
+}
+
+.ft-hero__progress-label {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+}
+
+@media (max-width: 768px) {
+  .ft-hero {
+    flex-direction: column;
+  }
+
+  .ft-hero__cards {
+    width: 100%;
+  }
+
+  .ft-hero__card {
+    flex: 1 1 200px;
+  }
+}
+
+/* ── Race cards (Schedule page) ──────────────────────────────
+   Round-by-round cards: track photo + logo badge, round/title/meta/
+   status/podium, and a countdown or "N days to go" on the right. */
+
+.race-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .race-track__image {
@@ -1457,20 +1602,6 @@ main.main--wide {
   background-position: center;
   border: 1px solid var(--color-rule);
   flex-shrink: 0;
-}
-
-.race-track__info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.schedule-row--header {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-text-dim);
-  border-bottom: 1px solid var(--color-rule);
 }
 
 /* ── Results table (Results page) ────────────────────────────
@@ -1559,53 +1690,6 @@ main.main--wide {
   white-space: nowrap;
 }
 
-.race-row {
-  border-bottom: 1px solid var(--color-rule);
-  color: inherit;
-  text-decoration: none;
-}
-
-a.race-row:hover,
-a.race-row:focus-visible {
-  text-decoration: none;
-}
-
-a.race-row:not(.race-row--has-bg):hover {
-  background: var(--color-surface-raised);
-}
-
-.race-row:last-child {
-  border-bottom: none;
-}
-
-.race-status-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  color: var(--color-text-dim);
-  background: var(--color-surface);
-  border: 1px solid var(--color-rule);
-}
-
-.race-detail-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.race-detail-strip {
-  font-size: 0.9rem;
-  color: var(--color-text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* Top-3 sim finishers for a past round, shown right on the row instead
    of needing to open it — the full results table (every finisher, plus
    F1's own top 3) is still one click away via the existing row toggle. */
@@ -1625,52 +1709,6 @@ a.race-row:not(.race-row--has-bg):hover {
   gap: 0.2rem;
 }
 
-.race-row--past {
-  background: rgba(95, 184, 122, 0.05);
-}
-
-.race-row--past .race-status-icon {
-  color: var(--color-ground);
-  background: var(--color-positive);
-  border-color: var(--color-positive);
-}
-
-.race-row--past .tower__name {
-  color: var(--color-text-dim);
-}
-
-.race-row--next {
-  border: 1px solid var(--color-accent);
-  background: rgba(232, 163, 61, 0.06);
-}
-
-/* Whole row gets the track's blurred background photo (not just the
-   small track-image thumbnail) — dark gradient behind the content for
-   readability, same technique as .event-card--has-image on Team Event
-   cards, plus the same hover lift/glow as the homepage's photo cards.
-   The thumbnail becomes a plain floating logo (no border/fill of its
-   own) since the row itself now supplies the photo behind it — see
-   .race-track__image--logo-only below. */
-.race-row--has-bg {
-  background-image: linear-gradient(90deg, rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.85)), var(--row-bg);
-  background-size: cover;
-  background-position: center;
-  border-radius: 6px;
-  transition: transform 0.3s ease, filter 0.3s ease, box-shadow 0.3s ease;
-}
-
-.race-row--has-bg:hover {
-  transform: scale(1.01);
-  filter: brightness(1.15);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 20px rgba(232, 220, 59, 0.35);
-}
-
-.race-row--has-bg .tower__meta,
-.race-row--has-bg .race-detail-strip,
-.race-row--has-bg .race-podium {
-  color: rgba(255, 255, 255, 0.8);
-}
-
 .race-track__image--logo-only {
   background-color: transparent;
   background-size: contain;
@@ -1684,26 +1722,153 @@ a.race-row:not(.race-row--has-bg):hover {
   margin-top: var(--space-1);
 }
 
-/* Marks a round whose league sim race was called off outright (see
-   CANCELED_SIM_ROUNDS). */
-.race-canceled-badge {
+.race-card {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.race-card:hover,
+a.race-card:focus-visible {
+  text-decoration: none;
+  background: var(--color-surface-raised);
+}
+
+.race-card__image {
+  position: relative;
+  width: 220px;
+  height: 124px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background-color: var(--color-ground);
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+
+.race-card__logo {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  width: 88%;
+  height: 54px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: left center;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.race-card__info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.race-card__round {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+}
+
+.race-card__title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+
+.race-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: 0.85rem;
+  color: var(--color-text-dim);
+}
+
+.race-card__meta-item {
+  white-space: nowrap;
+}
+
+.race-card__info .race-podium {
+  margin-top: var(--space-1);
+}
+
+.race-card__status {
   display: inline-block;
-  margin-left: var(--space-2);
+  align-self: flex-start;
+  margin-top: var(--space-1);
   padding: 1px var(--space-2);
   border-radius: 3px;
-  border: 1px solid var(--color-negative);
-  color: var(--color-negative);
+  border: 1px solid var(--color-rule);
+  color: var(--color-text-dim);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
-  vertical-align: middle;
+  letter-spacing: 0.04em;
 }
 
-.race-detail-strip--canceled {
+.race-card__status--next {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.race-card__status--past {
+  border-color: var(--color-positive);
+  color: var(--color-positive);
+}
+
+.race-card__status--canceled {
+  border-color: var(--color-negative);
   color: var(--color-negative);
 }
 
-.race-row--canceled {
+.race-card__countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 140px;
+  text-align: center;
+}
+
+.race-card__days {
+  font-family: var(--font-data);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.race-card__days-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+  margin-top: var(--space-1);
+}
+
+.race-card--past {
+  background: rgba(95, 184, 122, 0.05);
+}
+
+.race-card--past .race-card__title {
+  color: var(--color-text-dim);
+}
+
+.race-card--next {
+  border-color: var(--color-accent);
+  background: rgba(232, 163, 61, 0.06);
+}
+
+.race-card--canceled {
   opacity: 0.75;
 }
 
@@ -2806,17 +2971,19 @@ a.race-row:not(.race-row--has-bg):hover {
   margin-top: var(--space-3);
 }
 
-/* Formula Tour schedule: the toggle sits inline in a .tower row
-   list rather than as a standalone page section, so it needs the same
-   row padding as .schedule-row instead of the page-level bottom
-   margin used on Team Events. */
-.schedule-table-wrap .past-events-toggle {
+/* Formula Tour schedule: the toggle sits inline in a .race-card-list
+   column of its own cards, so it needs a smaller gap than the
+   page-level bottom margin used on Team Events. */
+.race-card-list .past-events-toggle {
   margin-bottom: 0;
-  border-bottom: 1px solid var(--color-rule);
 }
 
-.schedule-table-wrap .past-events-toggle > summary {
-  padding: var(--space-2) var(--space-3);
+.race-card-list .past-events-toggle > summary {
+  padding: var(--space-2) 0;
+}
+
+.race-card-list .past-events-toggle .race-card {
+  margin-top: var(--space-3);
 }
 
 /* Track's bundled background photo plus a dark gradient scrim so text
@@ -3222,14 +3389,6 @@ a.race-row:not(.race-row--has-bg):hover {
 }
 
 @media (max-width: 768px) {
-  /* Critical: the fixed 3-column grid doesn't shrink below its
-     content's natural width, so it'd overflow a phone screen — fall
-     back to flex-wrap here, trading row alignment for not overflowing. */
-  .schedule-meta-grid {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
   /* Critical: two 2-column stat grids side by side (Statistics +
      Career Stats) has no room left to shrink into on a phone — stack
      them instead. */
@@ -3292,20 +3451,22 @@ a.race-row:not(.race-row--has-bg):hover {
     flex-wrap: wrap;
   }
 
-  /* Medium: every schedule row needs ~630px+ of fixed columns, so it
-     requires horizontal scrolling to read even though it doesn't
-     clip. Drop the two least-essential columns — weather/date/podium
-     detail and the track thumbnail — full detail is still one tap away
-     via the existing session-detail modal. Scoped to .schedule-row so
-     it doesn't also hide the reused .race-track__image on Team Event
-     cards, which have plenty of room for it. */
-  .race-detail-cell,
-  .schedule-row .race-track__image {
-    display: none;
+  /* Medium: .race-card's fixed-width image + countdown columns need
+     ~500px to sit side-by-side without clipping — stack them instead
+     on a phone. */
+  .race-card {
+    flex-wrap: wrap;
   }
 
-  .schedule-row {
-    grid-template-columns: 1.5rem 1.75rem 1fr auto 1.75rem;
+  .race-card__image {
+    width: 100%;
+    height: 160px;
+  }
+
+  .race-card__countdown {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--space-2);
   }
 
   /* Medium: forced 2-column grid leaves ~55px of content width per
