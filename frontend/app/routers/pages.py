@@ -114,8 +114,8 @@ async def dashboard(request: Request):
         request,
         "dashboard.html",
         {
-            "sim_racing_leader": sim_standings[0] if sim_standings else None,
-            "constructor_leader": constructor_standings[0] if constructor_standings else None,
+            "sim_racing_leader": sim_standings[0] if sim_standings and sim_standings[0]["points"] > 0 else None,
+            "constructor_leader": constructor_standings[0] if constructor_standings and constructor_standings[0]["points"] > 0 else None,
             "next_race": next_race,
             "next_race_countdown": next_race_countdown,
             "next_race_results_uploaded": next_race_results_uploaded,

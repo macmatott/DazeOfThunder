@@ -1,17 +1,25 @@
 {% extends "base.html" %}
 {% from "_macros.html" import role_badge, stat_card_countdown %}
 {% block title %}Daze of Thunder{% endblock %}
+{% block main_class %}main--wide{% endblock %}
 
 {% block content %}
   <div class="home-hero">
-    <img src="/static/img/badge.png" alt="Daze of Thunder" class="home-hero__badge">
-    <h1 class="page-title home-hero__title">Welcome to <span class="home-hero__word--gold">Daze</span> of <span class="home-hero__word--blue">Thunder</span></h1>
-    <p class="ft-intro">
-      Daze of Thunder is our iRacing team — a crew of personal friends racing
-      everything from ovals to formula cars to sports cars, across all kinds
-      of formats. We come together for endurance races and special events as
-      a team, and stream them for friends and family to watch along.
-    </p>
+    <video class="home-hero__video" autoplay muted loop playsinline preload="auto">
+      <source src="/static/video/homepage-highlights.mp4" type="video/mp4">
+    </video>
+    <div class="home-hero__overlay"></div>
+    <div class="home-hero__content">
+      <img src="/static/img/badge.png" alt="Daze of Thunder" class="home-hero__badge">
+      <h1 class="page-title home-hero__title"><span class="home-hero__word--gold">Loose is fast.</span> <span class="home-hero__word--blue">Rubbin' is racing.</span></h1>
+      <p class="ft-intro">
+        Daze of Thunder is a North America-based iRacing team — a crew of
+        racers who drive everything from ovals to formula cars to sports
+        cars, across all kinds of formats. We come together for endurance
+        races, special events, and weekly league races as a team, and
+        stream them for friends and family to watch along.
+      </p>
+    </div>
   </div>
 
   <p class="section-label">This Season</p>
@@ -37,10 +45,9 @@
       </svg>
       <div class="trophy-card__title">Formula Tour</div>
       <div class="trophy-card__body">
-        Just for fun, some of us also run a season-long iRacing league on
-        the side — paired up as Constructor teams, racing each other
-        alongside the real F1 calendar, with the Drivers' and Constructors'
-        Championships on the line.
+        We run a season-long iRacing league — paired up as Constructor
+        teams, racing each other alongside the real F1 calendar, with the
+        Drivers' and Constructors' Championships on the line.
       </div>
       <a href="/formula-tour/how-it-works" class="form-submit">Explore Formula Tour</a>
     </div>
@@ -81,7 +88,7 @@
     </div>
   </div>
 
-  <p class="section-label">League Standings</p>
+  <p class="section-label">Formula Tour Standings</p>
   <div class="card-grid">
     <a href="/formula-tour/standings?tab=sim" class="stat-card stat-card--clickable">
       <svg class="stat-card__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">

@@ -626,16 +626,44 @@ main.main--wide {
 
 /* Homepage hero — centered badge, welcome heading, intro copy. */
 .home-hero {
-  text-align: center;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
   margin-bottom: var(--space-5);
+  padding: var(--space-5);
+}
+
+.home-hero__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.home-hero__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 12, 18, 0.9) 0%, rgba(10, 12, 18, 0.75) 40%, rgba(10, 12, 18, 0.3) 100%);
+  z-index: 1;
+}
+
+.home-hero__content {
+  position: relative;
+  z-index: 2;
+  text-align: left;
 }
 
 .home-hero__badge {
   display: block;
   width: 100%;
-  max-width: 340px;
+  max-width: 220px;
   height: auto;
-  margin: 0 auto var(--space-4) auto;
+  margin: 0 0 var(--space-4) 0;
 }
 
 .home-hero .page-title {
@@ -655,7 +683,8 @@ main.main--wide {
 }
 
 .home-hero .ft-intro {
-  margin: 0 auto;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* 3 real column groups (label + intro + tower each stay DOM-adjacent
