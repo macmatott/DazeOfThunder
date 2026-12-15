@@ -147,19 +147,6 @@ def ff_schedule(request: Request, season: int | None = None):
     next_sim_race = next((r for r in races if r["is_next_sim_race"]), None)
     now = datetime.now(timezone.utc)
     sim_countdown = compute_draft_countdown(next_sim_race["sim_datetime"], now) if next_sim_race else None
-
-    # Same sim-race/real-F1-race pairing as the dashboard's Next League
-    # Race card, in one banner instead of two separate ones (see
-    # race_countdown_banner's countdown2 param). The real F1 race/time
-    # is calendar flavor only (static data, nothing scores off it), so
-    # there's no "complete" state to check for it the way there is for
-    # the sim race.
-    f1_countdown = None
-    f1_countdown_target = None
-    if next_sim_race:
-        f1_race_datetime_et = next_sim_race["race_datetime"].astimezone(LEAGUE_TIMEZONE)
-        f1_countdown = compute_draft_countdown(f1_race_datetime_et, now)
-        f1_countdown_target = f1_race_datetime_et.isoformat()
     sim_race_complete = bool(next_sim_race and next_sim_race.get("sim_session_detail"))
 
     return templates.TemplateResponse(
@@ -171,8 +158,6 @@ def ff_schedule(request: Request, season: int | None = None):
             "races": races,
             "next_sim_race": next_sim_race,
             "sim_countdown": sim_countdown,
-            "f1_countdown": f1_countdown,
-            "f1_countdown_target": f1_countdown_target,
             "sim_race_complete": sim_race_complete,
         },
     )

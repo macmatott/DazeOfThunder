@@ -98,8 +98,8 @@ def test_merge_marks_past_next_and_future():
 
 def test_is_next_sim_race_decoupled_from_is_next():
     # Round 1's real race is early Sunday 2026-03-08 (04:00 UTC); its
-    # own sim race is that same Sunday evening, 9:15 PM ET -> 2026-03-09
-    # 01:15 UTC (EDT, since US DST starts that same morning). At noon
+    # own sim race is that same Sunday evening, 8:30 PM ET -> 2026-03-09
+    # 00:30 UTC (EDT, since US DST starts that same morning). At noon
     # UTC on race day, the real race has already happened (is_next has
     # already flipped to round 2) but round 1's own sim race isn't
     # until tonight — the schedule page's countdown needs that *sim*

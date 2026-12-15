@@ -324,14 +324,14 @@ def _sim_race_date(race_dt: datetime) -> date:
     return race_dt.date()
 
 
-# Matches the schedule page's own "📅 Sundays • 9:15PM EST" meta card —
+# Matches the schedule page's own "📅 Sundays • 8:30PM EST" meta card —
 # not read from there (that's a hardcoded template string, like the rest
 # of that card's admin-known session times), just kept in sync with it
 # by hand since nothing on the site treats race start time as real data
 # beyond this one countdown's need for an actual instant to count down
 # to.
-SIM_RACE_HOUR = 21
-SIM_RACE_MINUTE = 15
+SIM_RACE_HOUR = 20
+SIM_RACE_MINUTE = 30
 
 
 def _sim_race_datetime(sim_date: date) -> datetime:

@@ -1655,22 +1655,8 @@ a.race-row:not(.race-row--has-bg):hover {
   margin-top: var(--space-1);
 }
 
-/* Marks an iRacing track as paid DLC on the schedule page, so members
-   know before race week whether they need to buy it. */
-.track-paid-badge {
-  display: inline-block;
-  margin-left: var(--space-2);
-  padding: 1px var(--space-2);
-  border-radius: 3px;
-  border: 1px solid var(--color-accent-dim);
-  color: var(--color-accent);
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
 /* Marks a round whose league sim race was called off outright (see
-   CANCELED_SIM_ROUNDS) — distinct from .track-paid-badge's gold
-   info-only pill since this is a warning, not a heads-up. */
+   CANCELED_SIM_ROUNDS). */
 .race-canceled-badge {
   display: inline-block;
   margin-left: var(--space-2);

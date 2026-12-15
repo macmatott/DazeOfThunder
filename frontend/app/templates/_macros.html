@@ -139,22 +139,16 @@
   </div>
 {% endmacro %}
 
-{% macro race_countdown_banner(countdown, target_iso, label, soon_label="Starting any moment", countdown2=None, target_iso2=None, heading=None, heading2=None, soon_label2="Starting any moment") %}
+{% macro race_countdown_banner(countdown, target_iso, label, soon_label="Starting any moment", heading=None) %}
   {# Standalone full-width banner, for the top of a page — the Formula
      Fantasy schedule page's "Next Sim Race" banner and the Team Events
-     page's "Next Team Event" banner both use this. Pass countdown2 (the
-     Formula Fantasy schedule page's real-F1-race countdown, alongside
-     the sim one) to render two labeled clocks side by side instead of
-     just one — same sim-race/F1-race pairing as the dashboard's Next
-     League Race card, just full-size here. Same live-ticking mechanics
-     as stat_card_countdown above (same countdown_widgets.js handler). #}
+     page's "Next Team Event" banner both use this. Same live-ticking
+     mechanics as stat_card_countdown above (same countdown_widgets.js
+     handler). #}
   <div class="sim-countdown">
     <div class="sim-countdown__label">{{ label }}</div>
     <div class="sim-countdown__group">
       {{ _countdown_clock_section(countdown, target_iso, soon_label, heading) }}
-      {% if countdown2 %}
-        {{ _countdown_clock_section(countdown2, target_iso2, soon_label2, heading2) }}
-      {% endif %}
     </div>
   </div>
 {% endmacro %}

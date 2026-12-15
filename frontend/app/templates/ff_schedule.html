@@ -18,12 +18,7 @@
         {% endif %}
       </span>
       {% if race.iracing_track %}
-        <span class="tower__meta">
-          {{ race.iracing_track }}
-          {% if race.iracing_track_is_paid %}
-            <span class="track-paid-badge" title="Paid iRacing content — not included free">💰</span>
-          {% endif %}
-        </span>
+        <span class="tower__meta">{{ race.iracing_track }}</span>
       {% endif %}
     </span>
   </span>
@@ -92,11 +87,7 @@
       next_sim_race.sim_datetime.isoformat(),
       "🏁 Round " ~ next_sim_race.round_number ~ ": " ~ next_sim_race.race_name,
       soon_label=("Sim Race Complete" if sim_race_complete else "Starting any moment"),
-      countdown2=f1_countdown,
-      target_iso2=f1_countdown_target,
-      heading="Sim Race",
-      heading2="F1 Race",
-      soon_label2="Starting any moment"
+      heading="Sim Race"
     ) }}
   {% endif %}
 
@@ -109,9 +100,9 @@
 
   <div class="schedule-meta-grid">
     <div class="schedule-meta-card schedule-meta-card--highlight">🏆 {{ completed }}/{{ races | length }} Complete</div>
-    <div class="schedule-meta-card">📅 Sundays • 9:15PM EST</div>
+    <div class="schedule-meta-card">📅 Sundays • 8:30PM EST</div>
     <div class="schedule-meta-card">🔧 Fixed Setup</div>
-    <div class="schedule-meta-card">🏃 Practice • 8:30PM EST</div>
+    <div class="schedule-meta-card">🏃 Practice • 7:45PM EST</div>
     <div class="schedule-meta-card">⏱️ Qualifying: 10 min</div>
     <div class="schedule-meta-card">🏁 Race: 50% GP</div>
   </div>

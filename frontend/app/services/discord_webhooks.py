@@ -347,9 +347,9 @@ def format_race_week_message(race: dict) -> str:
     parts.append("")
     parts.append(f"This week's race is **{race['sim_date']}** (Sunday).")
     parts.append("")
-    parts.append("🟢 Practice: 8:30 PM ET")
-    parts.append("🟡 Qualifying: 9:10 PM ET (10 min)")
-    parts.append("🏎️ Race: 9:15 PM ET")
+    parts.append("🟢 Practice: 7:45 PM ET")
+    parts.append("🟡 Qualifying: 8:20 PM ET (10 min)")
+    parts.append("🏎️ Race: 8:30 PM ET")
     parts.append("")
 
     if race.get("sim_laps"):
@@ -439,7 +439,7 @@ def format_race_check_message(race: dict) -> str:
 
     parts = [f"🛠️ **Admin Check — Round {race['round_number']}: {race['race_name']}**"]
     parts.append(
-        "@here — tonight's practice session starts at 8:30 PM ET. Run "
+        "@here — tonight's practice session starts at 7:45 PM ET. Run "
         "through the iRacing setup against this list before we go green."
     )
     parts.append("")
@@ -450,7 +450,7 @@ def format_race_check_message(race: dict) -> str:
         parts.append(f"🏁 Laps: {laps}")
     parts.append("")
     parts.append("**Session timing**")
-    parts.append("☐ Session start time is 8:30 PM ET (start of practice)")
+    parts.append("☐ Session start time is 7:45 PM ET (start of practice)")
     parts.append("☐ Practice session is 35 min long")
     parts.append("☐ Qualifying is 10 min long")
     laps_hint = f" ({laps} this round)" if laps else ""

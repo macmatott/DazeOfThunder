@@ -271,7 +271,7 @@ def test_format_race_check_message_shows_round_specifics_and_the_checklist():
     assert "📐 Layout: 2000 Full" in msg
     assert "🏁 Laps: 48" in msg
     assert "☐ Race is set to the track's lap count (48 this round) + 1hr 15min cap" in msg
-    assert "8:30 PM ET" in msg
+    assert "7:45 PM ET" in msg
     assert "Fuel capacity: 35%" in msg
     assert "17x before first penalty, then every 10x after" in msg
 
