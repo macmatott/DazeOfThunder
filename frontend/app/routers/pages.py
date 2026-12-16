@@ -16,8 +16,10 @@ from app.services.f1_schedule import (
     list_seasons_with_sim_results,
 )
 from app.services.participants import (
+    CAR_NUMBER_COUNT,
+    CAR_NUMBER_RESERVED,
+    get_car_number_board,
     get_participant,
-    parse_car_number,
     parse_iracing_cust_id,
     participant_photo_url,
     update_participant,
@@ -164,6 +166,78 @@ def ft_schedule(request: Request, season: int | None = None):
             "sim_race_complete": sim_race_complete,
             "now": now,
         },
+    )
+
+
+CAR_NUMBER_STATUSES = ("available", "assigned", "expiring")
+
+
+def _car_number_board_context(board: list[dict]) -> dict:
+    groups = [
+        {"label": f"{start}-{start + 99}", "numbers": board[start : start + 100]}
+        for start in range(0, CAR_NUMBER_COUNT, 100)
+    ]
+    counts = {"all": len(board)}
+    for status in CAR_NUMBER_STATUSES:
+        counts[status] = sum(1 for row in board if row["status"] == status)
+    return {"groups": groups, "counts": counts}
+
+
+@router.get("/formula-tour/car-numbers")
+def ft_car_numbers(request: Request):
+    participant_id = (request.state.current_user or {}).get("participant_id")
+    board = get_car_number_board(participant_id)
+    return templates.TemplateResponse(
+        request,
+        "ft_car_numbers.html",
+        {"season": CURRENT_SEASON, "error": None, **_car_number_board_context(board)},
+    )
+
+
+@router.post("/formula-tour/car-numbers/claim")
+def ft_car_numbers_claim(request: Request, number: int = Form(...)):
+    if not request.state.current_user:
+        return RedirectResponse("/auth/login")
+    participant_id = request.state.current_user.get("participant_id")
+    if not participant_id:
+        return RedirectResponse("/")
+    if not 0 <= number <= 999:
+        raise HTTPException(status_code=400, detail="Car number must be between 0 and 999.")
+
+    participant = get_participant(participant_id)
+    error = None
+    if number in CAR_NUMBER_RESERVED and participant.get("car_number") != number:
+        board = get_car_number_board(participant_id)
+        return templates.TemplateResponse(
+            request,
+            "ft_car_numbers.html",
+            {
+                "season": CURRENT_SEASON,
+                "error": "That number is reserved and isn't available to claim yet.",
+                **_car_number_board_context(board),
+            },
+        )
+    try:
+        update_participant(
+            participant_id,
+            display_name=participant["display_name"],
+            iracing_display_name=participant.get("iracing_display_name"),
+            iracing_cust_id=participant.get("iracing_cust_id"),
+            car_number=number,
+            renew_car_number=True,
+        )
+    except APIError as exc:
+        error = (
+            "That number was just taken — pick another."
+            if exc.code == "23505"
+            else "Couldn't claim that number — please try again."
+        )
+
+    board = get_car_number_board(participant_id)
+    return templates.TemplateResponse(
+        request,
+        "ft_car_numbers.html",
+        {"season": CURRENT_SEASON, "error": error, **_car_number_board_context(board)},
     )
 
 
@@ -409,7 +483,6 @@ def profile_update(
     display_name: str = Form(...),
     iracing_display_name: str = Form(""),
     iracing_cust_id: str = Form(""),
-    car_number: str = Form(""),
 ):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
@@ -429,14 +502,10 @@ def profile_update(
             request, "profile.html", {"participant": participant, "saved": False, "error": error}
         )
 
-    try:
-        number = parse_car_number(car_number)
-    except ValueError:
-        error = "Car Number must be a number."
-        participant = get_participant(participant_id)
-        return templates.TemplateResponse(
-            request, "profile.html", {"participant": participant, "saved": False, "error": error}
-        )
+    # Car number is read-only here now — claimed/renewed only on the Car
+    # Numbers page — so this save always carries the participant's
+    # existing value through untouched.
+    current_car_number = get_participant(participant_id).get("car_number")
 
     try:
         participant = update_participant(
@@ -444,7 +513,7 @@ def profile_update(
             display_name=display_name,
             iracing_display_name=iracing_display_name.strip() or None,
             iracing_cust_id=cust_id,
-            car_number=number,
+            car_number=current_car_number,
         )
     except APIError as exc:
         if exc.code == "23505":

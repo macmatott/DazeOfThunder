@@ -3600,6 +3600,19 @@ a.race-card:focus-visible {
   outline-offset: 1px;
 }
 
+/* Read-only fields (e.g. Car Number on /profile, now set only via the
+   Car Numbers page) — same box as a real input so the form still reads
+   as one consistent list of fields, just without the editable look. */
+.form-field__static {
+  font-family: var(--font-data);
+  font-size: 1rem;
+  color: var(--color-text-dim);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  padding: var(--space-2) var(--space-3);
+}
+
 .form-submit {
   display: inline-block;
   align-self: flex-start;
@@ -4557,5 +4570,274 @@ a.race-card:focus-visible {
      narrow columns. */
   .event-card__rsvp-groups {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ── Car Numbers page ────────────────────────────────────── */
+
+.car-number-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* .stat-card__meta is dim gray elsewhere by design (secondary metadata
+   under a value — a date, a track name), but here it's each card's main
+   body copy, not a secondary line, so it needs full-contrast text like
+   any other primary copy — scoped to this page only. */
+.car-number-info-grid .stat-card__meta {
+  color: var(--color-text);
+}
+
+/* Each info card's icon is colored to match the reference screenshot's
+   per-card accent — bronze for expiry also matches the Expiring pill
+   below, on the same page. */
+.car-number-info-card__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.car-number-info-card__icon {
+  flex-shrink: 0;
+}
+
+.car-number-info-card__icon--gold { color: var(--color-gold); }
+.car-number-info-card__icon--teal { color: #3fc5c9; }
+.car-number-info-card__icon--blue { color: var(--color-accent-blue); }
+.car-number-info-card__icon--bronze { color: var(--color-bronze); }
+
+.car-number-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.car-number-search {
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+
+.car-number-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.car-number-tabs__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  color: var(--color-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.car-number-tabs__link:hover {
+  color: var(--color-text);
+}
+
+.car-number-tabs__link--active {
+  color: var(--color-ground);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.car-number-tabs__count {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.car-number-layout {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.car-number-sidebar {
+  position: sticky;
+  top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  width: 100px;
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  background: var(--color-surface);
+  padding: var(--space-2);
+}
+
+.car-number-sidebar__link {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 4px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.car-number-sidebar__link:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  text-decoration: none;
+}
+
+.car-number-groups {
+  flex: 1;
+  min-width: 0;
+}
+
+.car-number-group {
+  margin-bottom: var(--space-4);
+}
+
+.car-number-group__heading {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-2);
+}
+
+.car-number-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+}
+
+.car-number-tile {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  padding: var(--space-2);
+  min-height: 72px;
+}
+
+.car-number-tile--available {
+  background: rgba(95, 184, 122, 0.32);
+  border-color: var(--color-positive);
+}
+
+.car-number-tile--assigned {
+  background: rgba(34, 114, 241, 0.32);
+  border-color: var(--color-accent-blue);
+}
+
+.car-number-tile--expiring {
+  background: rgba(209, 135, 74, 0.32);
+  border-color: var(--color-bronze);
+}
+
+.car-number-tile--reserved {
+  background: rgba(168, 85, 247, 0.32);
+  border-color: var(--color-fastest-lap);
+  border-style: dashed;
+}
+
+.car-number-tile__number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.car-number-tile__pill {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.car-number-tile__pill--new {
+  background: rgba(34, 114, 241, 0.18);
+  color: var(--color-accent-blue);
+}
+
+.car-number-tile__pill--expiring {
+  background: rgba(209, 135, 74, 0.2);
+  color: var(--color-bronze);
+}
+
+.car-number-tile__driver {
+  margin-top: var(--space-1);
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+}
+
+.car-number-tile__driver--available {
+  color: var(--color-positive);
+}
+
+.car-number-tile__driver--reserved {
+  color: var(--color-fastest-lap);
+}
+
+.car-number-tile__mine {
+  color: var(--color-accent);
+}
+
+.car-number-tile__claim {
+  margin-top: var(--space-1);
+}
+
+.car-number-tile__claim-btn {
+  width: 100%;
+  padding: var(--space-1);
+  background: transparent;
+  border: 1px solid var(--color-positive);
+  border-radius: 4px;
+  color: var(--color-positive);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.car-number-tile__claim-btn:hover {
+  background: var(--color-positive);
+  color: var(--color-ground);
+}
+
+/* Renewing your own number is a distinct action from claiming an open
+   one — accent/gold instead of green. */
+.car-number-tile__claim-btn--renew {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.car-number-tile__claim-btn--renew:hover {
+  background: var(--color-accent);
+  color: var(--color-ground);
+}
+
+/* Shown on your own tile once it's not Expiring — no action needed, so
+   no button, just a quiet confirmation instead of the Renew it replaces. */
+.car-number-tile__claimed-label {
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  color: var(--color-text-dim);
+}
+
+@media (max-width: 768px) {
+  .car-number-layout {
+    flex-direction: column;
+  }
+
+  .car-number-sidebar {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: auto;
   }
 }

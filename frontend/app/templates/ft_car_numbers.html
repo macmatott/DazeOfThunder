@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Car Numbers — Daze of Thunder{% endblock %}
+{% block main_class %}main--wide{% endblock %}
+
+{% block content %}
+  <div class="ft-hero-wrap">
+   <div class="ft-hero-accent"></div>
+   <div class="ft-hero ft-hero--has-bg" style="--row-bg: url('/static/img/formula-tour-car-number-bg.jpg')">
+    <div class="ft-hero__inner">
+    <div class="ft-hero__info">
+      <img src="/static/img/league-banner.png" alt="Daze of Thunder — Formula Tour" class="ft-hero__banner">
+      <h1 class="ft-hero__title">
+        <span class="ft-hero__title-rule"></span>
+        <span>Car Numbers</span>
+        <span class="ft-hero__title-rule"></span>
+      </h1>
+      <p class="ft-hero__meta">Reserve your number for the {{ season }} season</p>
+    </div>
+    </div>
+   </div>
+  </div>
+
+  {% if error %}
+    <div class="form-notice form-notice--error">{{ error }}</div>
+  {% endif %}
+
+  <div class="car-number-info-grid">
+    <div class="stat-card">
+      <div class="stat-card__label car-number-info-card__label">
+        <svg class="car-number-info-card__icon car-number-info-card__icon--gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 9h14M5 15h14M10 4 7 20M17 4l-3 16"></path>
+        </svg>
+        Pick a number
+      </div>
+      <div class="stat-card__meta">Choose any open number below — it's reserved for you right away, no approval needed.</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label car-number-info-card__label">
+        <svg class="car-number-info-card__icon car-number-info-card__icon--teal" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="6" y="4" width="12" height="16" rx="2"></rect>
+          <path d="M9 4h6v2H9z"></path>
+          <path d="m9 13 2 2 4-4"></path>
+        </svg>
+        iRacing assignment
+      </div>
+      <div class="stat-card__meta">An admin applies your number to the league's iRacing roster — this can take 1-2 days.</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label car-number-info-card__label">
+        <svg class="car-number-info-card__icon car-number-info-card__icon--blue" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 21V4"></path>
+          <path d="M5 4s1.5-1 4-1 4 1 6 1 4-1 4-1v9s-1.5 1-4 1-4-1-6-1-4 1-4 1"></path>
+        </svg>
+        On race day
+      </div>
+      <div class="stat-card__meta">If your number hasn't been applied yet, iRacing may assign you a random one for that race.</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label car-number-info-card__label">
+        <svg class="car-number-info-card__icon car-number-info-card__icon--bronze" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v5l3 3"></path>
+        </svg>
+        Number expiry
+      </div>
+      <div class="stat-card__meta">Numbers flag Expiring once December starts, then release back to Available at 11:59pm on 12/31 if not renewed.</div>
+    </div>
+  </div>
+
+  <div class="car-number-toolbar">
+    <input type="search" id="car-number-search" class="car-number-search" placeholder="Find a car number or driver…" aria-label="Find a car number">
+    <div class="car-number-tabs" role="tablist" aria-label="Filter by status">
+      <button type="button" class="car-number-tabs__link car-number-tabs__link--active" data-filter-status="all">All <span class="car-number-tabs__count">{{ counts.all }}</span></button>
+      <button type="button" class="car-number-tabs__link" data-filter-status="available">Available <span class="car-number-tabs__count">{{ counts.available }}</span></button>
+      <button type="button" class="car-number-tabs__link" data-filter-status="assigned">Assigned <span class="car-number-tabs__count">{{ counts.assigned }}</span></button>
+      <button type="button" class="car-number-tabs__link" data-filter-status="expiring">Expiring <span class="car-number-tabs__count">{{ counts.expiring }}</span></button>
+    </div>
+  </div>
+
+  <div class="car-number-layout">
+    <nav class="car-number-sidebar" aria-label="Jump to number range">
+      {% for group in groups %}
+        <a href="#car-numbers-{{ group.label }}" class="car-number-sidebar__link">{{ group.label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="car-number-groups">
+      {% for group in groups %}
+        <section class="car-number-group" id="car-numbers-{{ group.label }}">
+          <h2 class="car-number-group__heading">{{ group.label }}</h2>
+          <div class="car-number-grid">
+            {% for row in group.numbers %}
+              <div class="car-number-tile car-number-tile--{{ row.status }}" data-number="{{ row.number }}" data-status="{{ row.status }}" data-driver="{{ (row.display_name or '') | lower }}">
+                <div class="car-number-tile__number">#{{ row.number }}</div>
+                {% if row.status == "expiring" %}
+                  <span class="car-number-tile__pill car-number-tile__pill--expiring">Expiring</span>
+                {% elif row.is_new %}
+                  <span class="car-number-tile__pill car-number-tile__pill--new">New</span>
+                {% endif %}
+                {% if row.status == "reserved" %}
+                  <div class="car-number-tile__driver car-number-tile__driver--reserved">Reserved</div>
+                {% elif row.display_name %}
+                  <div class="car-number-tile__driver">{{ row.display_name }}{% if row.is_mine %} <span class="car-number-tile__mine">(you)</span>{% endif %}</div>
+                  {% if row.is_mine %}
+                    {% if row.status == "expiring" %}
+                      <form method="post" action="/formula-tour/car-numbers/claim" class="car-number-tile__claim">
+                        <input type="hidden" name="number" value="{{ row.number }}">
+                        <button type="submit" class="car-number-tile__claim-btn car-number-tile__claim-btn--renew">Renew</button>
+                      </form>
+                    {% else %}
+                      <div class="car-number-tile__claimed-label">Claimed</div>
+                    {% endif %}
+                  {% endif %}
+                {% elif request.state.current_user and request.state.current_user.participant_id %}
+                  <form method="post" action="/formula-tour/car-numbers/claim" class="car-number-tile__claim">
+                    <input type="hidden" name="number" value="{{ row.number }}">
+                    <button type="submit" class="car-number-tile__claim-btn">Claim</button>
+                  </form>
+                {% else %}
+                  <div class="car-number-tile__driver car-number-tile__driver--available">Available</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  </div>
+  <script src="/static/js/car_numbers.js"></script>
+{% endblock %}

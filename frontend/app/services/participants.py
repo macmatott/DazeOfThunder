@@ -8,6 +8,8 @@ against our own signed session cookie, never from unverified input.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from app.db.supabase_client import admin_client
 from app.services.driver_photos import slugify_name
 
@@ -44,13 +46,6 @@ def participant_photo_url(display_name: str) -> str:
 
 
 def parse_iracing_cust_id(raw: str) -> int | None:
-    raw = raw.strip()
-    if not raw:
-        return None
-    return int(raw)
-
-
-def parse_car_number(raw: str) -> int | None:
     raw = raw.strip()
     if not raw:
         return None
@@ -191,8 +186,25 @@ def update_participant(
     iracing_display_name: str | None,
     iracing_cust_id: int | None,
     car_number: int | None,
+    renew_car_number: bool = False,
 ) -> dict:
     client = admin_client()
+
+    # Only re-stamp car_number_assigned_at when the number actually
+    # changes — profile_update calls this on every save (even ones that
+    # don't touch the car number), and re-stamping unconditionally would
+    # make the Car Numbers page's "New" badge never expire for anyone who
+    # edits their profile regularly. The Car Numbers page's claim route
+    # passes renew_car_number=True instead: clicking Claim is an explicit
+    # "this is mine for the season" action even when re-claiming a number
+    # you already hold, and must bump the timestamp for that to actually
+    # read as a renewal rather than a no-op.
+    current = get_participant(participant_id)
+    if renew_car_number or car_number != current.get("car_number"):
+        assigned_at = datetime.now(timezone.utc).isoformat() if car_number is not None else None
+    else:
+        assigned_at = current.get("car_number_assigned_at")
+
     updated = (
         client.table("participants")
         .update(
@@ -201,9 +213,131 @@ def update_participant(
                 "iracing_display_name": iracing_display_name,
                 "iracing_cust_id": iracing_cust_id,
                 "car_number": car_number,
+                "car_number_assigned_at": assigned_at,
             }
         )
         .eq("id", participant_id)
         .execute()
     )
     return updated.data[0]
+
+
+# Car numbers run 0-999; the "New" badge fades after this many days.
+CAR_NUMBER_COUNT = 1000
+CAR_NUMBER_NEW_BADGE_DAYS = 14
+
+# Held back for the prior season's Drivers' Champion, if they opt in to
+# using it — not claimable by anyone else. The opt-in flow itself isn't
+# built yet, so for now this just blocks the number; once a champion
+# actually claims it, get_car_number_board shows their real holder status
+# instead (see the `number not in holders` check below), not this.
+CAR_NUMBER_RESERVED = {1}
+
+
+def _car_number_status(assigned_at_raw: str | None, *, now: datetime) -> str:
+    """available / assigned / expiring for a number some active
+    participant currently holds (the caller already knows that — see
+    get_car_number_board's is_active/car_number-not-null filter), or
+    "available" if it lapsed past year-end with no renewal and should be
+    treated as freed. See the Car Numbers page's "Number expiry" info
+    card: a number flags Expiring once December starts, then fully
+    releases back to Available at year-end if the holder never renews
+    (re-claiming bumps car_number_assigned_at, which is what "renewing"
+    means here — no separate renew flow).
+
+    A missing assigned_at means the number was claimed before this
+    column existed (the old free-text /profile field) — there's no
+    renewal date on record for it, so once December starts it's treated
+    the same as any other stale claim (Expiring); outside December it's
+    just a plain Assigned, since there's nothing to warn about yet.
+
+    A recent claim/renewal is checked before the December/Expiring rule
+    so that renewing during December (which is the entire point of the
+    December warning) actually clears it instead of still showing
+    Expiring immediately after someone renews — but a recent claim is
+    still just "assigned", not its own status: see _car_number_is_new
+    for the purely cosmetic "New" pill, which doesn't change counts,
+    filtering, or tile color — those all treat New the same as any other
+    Assigned number."""
+    if not assigned_at_raw:
+        return "expiring" if now.month == 12 else "assigned"
+    assigned_at = datetime.fromisoformat(assigned_at_raw)
+    if assigned_at.tzinfo is None:
+        assigned_at = assigned_at.replace(tzinfo=timezone.utc)
+    if assigned_at.year < now.year:
+        return "available"
+    if (now - assigned_at).days < CAR_NUMBER_NEW_BADGE_DAYS:
+        return "assigned"
+    if now.month == 12:
+        return "expiring"
+    return "assigned"
+
+
+def _car_number_is_new(assigned_at_raw: str | None, *, now: datetime) -> bool:
+    """Whether to show the cosmetic "New" pill alongside an Assigned
+    tile — purely decorative, doesn't affect status/color/counts."""
+    if not assigned_at_raw:
+        return False
+    assigned_at = datetime.fromisoformat(assigned_at_raw)
+    if assigned_at.tzinfo is None:
+        assigned_at = assigned_at.replace(tzinfo=timezone.utc)
+    return assigned_at.year == now.year and (now - assigned_at).days < CAR_NUMBER_NEW_BADGE_DAYS
+
+
+def get_car_number_board(viewer_participant_id: str | None = None) -> list[dict]:
+    """Every number 0-999 with its claim status, for the Car Numbers page.
+    Expiry is computed lazily here from car_number_assigned_at rather than
+    a cron job. A lapsed claim is also actually cleared here (not just
+    hidden from the board) — the uniqueness constraint enforces whatever
+    is really stored in participants.car_number, regardless of what this
+    function displays, so a lapsed row left in place would still block
+    anyone else from claiming that number even though the page says
+    Available."""
+    client = admin_client()
+    rows = (
+        client.table("participants")
+        .select("id, display_name, car_number, car_number_assigned_at")
+        .eq("is_active", True)
+        .not_.is_("car_number", "null")
+        .execute()
+        .data
+    )
+
+    now = datetime.now(timezone.utc)
+    holders: dict[int, dict] = {}
+    for row in rows:
+        assigned_at_raw = row.get("car_number_assigned_at")
+        status = _car_number_status(assigned_at_raw, now=now)
+        if status == "available":
+            client.table("participants").update(
+                {"car_number": None, "car_number_assigned_at": None}
+            ).eq("id", row["id"]).execute()
+            continue
+        holders[row["car_number"]] = {
+            "status": status,
+            "is_new": _car_number_is_new(assigned_at_raw, now=now),
+            "display_name": row["display_name"],
+            "car_number_assigned_at": assigned_at_raw,
+            "is_mine": row["id"] == viewer_participant_id,
+        }
+
+    board = []
+    for number in range(CAR_NUMBER_COUNT):
+        holder = holders.get(number)
+        if holder:
+            status = holder["status"]
+        elif number in CAR_NUMBER_RESERVED:
+            status = "reserved"
+        else:
+            status = "available"
+        board.append(
+            {
+                "number": number,
+                "status": status,
+                "is_new": holder["is_new"] if holder else False,
+                "display_name": holder["display_name"] if holder else None,
+                "car_number_assigned_at": holder["car_number_assigned_at"] if holder else None,
+                "is_mine": holder["is_mine"] if holder else False,
+            }
+        )
+    return board

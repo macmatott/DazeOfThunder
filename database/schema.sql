@@ -39,12 +39,15 @@ create table public.participants (
     iracing_cust_id bigint unique,
     iracing_display_name text,
 
-    -- The member's own iRacing car number, shown next to their name in
-    -- standings. Self-reported via /profile, not unique — unlike
-    -- iracing_cust_id, nothing here actually depends on it matching a
-    -- real iRacing record, so two members picking the same number isn't
-    -- a data-integrity problem.
+    -- The member's own iRacing car number, reserved via the Car Numbers
+    -- page (or /profile) and shown next to their name in standings.
+    -- Unique among active members — see participants_car_number_active
+    -- below — so a number has exactly one owner at a time.
     car_number int,
+    -- When car_number was last claimed/renewed. Drives the "New" badge
+    -- (recently claimed) and the December-to-12/31 expiry reminder on
+    -- the Car Numbers page; cleared to null alongside car_number.
+    car_number_assigned_at timestamptz,
 
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
@@ -57,6 +60,12 @@ comment on table public.participants is
 -- At most one Owner can ever exist, enforced independently of the app layer.
 create unique index participants_one_owner_only on public.participants ((true))
     where role = 'owner';
+
+-- A car number belongs to at most one active member at a time (the Car
+-- Numbers page enforces reservations; inactive members' old numbers don't
+-- block anyone since they're excluded here).
+create unique index participants_car_number_active on public.participants (car_number)
+    where is_active;
 
 -- ============================================================
 -- Seasons

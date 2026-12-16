@@ -35,9 +35,9 @@
     </div>
 
     <div class="form-field">
-      <label for="car_number">Car Number</label>
-      <input type="text" inputmode="numeric" id="car_number" name="car_number" value="{{ participant.car_number or '' }}">
-      <div class="tower__meta">Shown next to your name in the standings.</div>
+      <label>Car Number</label>
+      <div class="form-field__static">{% if participant.car_number is not none %}#{{ participant.car_number }}{% else %}Not claimed{% endif %}</div>
+      <div class="tower__meta">Shown next to your name in the standings. Claimed and renewed on the <a href="/formula-tour/car-numbers">Car Numbers</a> page →</div>
     </div>
 
     <button type="submit" class="form-submit">Save</button>
