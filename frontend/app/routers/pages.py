@@ -244,10 +244,16 @@ def ft_results(request: Request, season: int | None = None):
 @router.get("/formula-tour/results/{season}/{round_number}")
 def ft_result_detail(request: Request, season: int, round_number: int):
     seasons, selected_season = _resolve_active_season(season)
-    races = _completed_sim_races(int(selected_season))
-    race = next((r for r in races if r["round_number"] == round_number), None)
+    timeline = get_season_timeline(int(selected_season))
+    race = next((r for r in timeline if r["round_number"] == round_number), None)
     if not race:
         raise HTTPException(status_code=404)
+
+    # The Grand Prix quick-jump only ever offers rounds that actually have
+    # results to show — a round without a sim_session_detail yet (this
+    # page's own preview branch) still gets its own URL, just not a slot
+    # in that dropdown.
+    gp_races = [r for r in timeline if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
 
     return templates.TemplateResponse(
         request,
@@ -256,7 +262,7 @@ def ft_result_detail(request: Request, season: int, round_number: int):
             "race": race,
             "seasons": seasons,
             "selected_season": selected_season,
-            "gp_races": races,
+            "gp_races": gp_races,
         },
     )
 

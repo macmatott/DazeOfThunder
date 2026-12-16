@@ -19,7 +19,47 @@
   {% set current_round = race.round_number %}
   {% include "_results_pickers.html" %}
 
-  <div class="tower race-row-results">
-    {{ sim_results_table(race.sim_session_detail) }}
-  </div>
+  {% if race.sim_session_detail %}
+    {% if race.track_map_url %}
+      <div class="tower race-track-map">
+        <div class="tower__header">Track Map</div>
+        <img src="{{ race.track_map_url }}" alt="{{ race.iracing_track }} circuit map" class="race-track-map__img">
+      </div>
+    {% endif %}
+    <div class="tower race-row-results">
+      {{ sim_results_table(race.sim_session_detail) }}
+    </div>
+  {% else %}
+    <div class="tower race-preview">
+      <div class="tower__header">Track Preview</div>
+      <div class="race-preview__body">
+        {% if race.track_map_url %}
+          <img src="{{ race.track_map_url }}" alt="{{ race.iracing_track }} circuit map" class="race-preview__map">
+        {% else %}
+          <div class="race-preview__map race-preview__map--empty">Track map coming soon</div>
+        {% endif %}
+        <div class="race-preview__facts">
+          <div class="race-preview__fact">
+            <div class="race-preview__fact-label">Track</div>
+            <div class="race-preview__fact-value">{{ race.iracing_track or "TBD" }}</div>
+          </div>
+          <div class="race-preview__fact">
+            <div class="race-preview__fact-label">Sim Race Date</div>
+            <div class="race-preview__fact-value">{{ race.sim_date }}, 8:30 PM EST</div>
+          </div>
+          {% if race.sim_race_canceled_reason %}
+            <div class="race-preview__fact">
+              <div class="race-preview__fact-label">Status</div>
+              <div class="race-preview__fact-value">🚫 {{ race.sim_race_canceled_reason }}</div>
+            </div>
+          {% elif race.sim_laps %}
+            <div class="race-preview__fact">
+              <div class="race-preview__fact-label">Race Distance</div>
+              <div class="race-preview__fact-value">{{ race.sim_laps }} laps</div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
 {% endblock %}

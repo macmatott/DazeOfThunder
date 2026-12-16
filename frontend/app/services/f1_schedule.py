@@ -400,6 +400,20 @@ def track_background_sharp_url(iracing_track: str | None) -> str | None:
     return f"/static/img/tracks/{slug}-bg-sharp.jpg"
 
 
+def track_map_url(iracing_track: str | None) -> str | None:
+    """Optional circuit-layout diagram (<slug>-map.png, transparent
+    background) shown on a round's preview/results page so drivers can
+    study the track beforehand — same one-track-at-a-time, existence-
+    checked rollout as the other track images above."""
+    if not iracing_track:
+        return None
+    track_name, _ = _split_track_name(iracing_track)
+    slug = slugify_name(track_name)
+    if not (TRACK_IMAGE_DIR / f"{slug}-map.png").is_file():
+        return None
+    return f"/static/img/tracks/{slug}-map.png"
+
+
 # Circuit.Location.country strings (see STATIC_RACE_CALENDAR_BY_SEASON) ->
 # ISO 3166-1 alpha-2 code, for the schedule page's Grand Prix flag. Covers
 # every country hosting a round across the seasons we track (2026 and
@@ -475,6 +489,7 @@ def _format_race(season_name: str, race: dict, race_dt: datetime) -> dict:
         "track_image_url": track_image_url(iracing_track),
         "track_background_url": track_background_url(iracing_track),
         "track_background_sharp_url": track_background_sharp_url(iracing_track),
+        "track_map_url": track_map_url(iracing_track),
         "sim_date": f"{sim_date:%b} {sim_date.day}, {sim_date:%Y}",
         "sim_datetime": _sim_race_datetime(sim_date),
     }

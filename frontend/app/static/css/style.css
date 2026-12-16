@@ -106,16 +106,23 @@ button:focus-visible,
 
 /* ── Top bar ─────────────────────────────────────────────── */
 
+/* Full-width and flush with the top of the page — .topbar itself is a
+   direct child of body (no centered/padded ancestor to break out of,
+   unlike .ft-hero), so this is just the background/border; the actual
+   nav content stays aligned with the rest of the page via
+   .topbar__inner's own max-width below. */
 .topbar {
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-surface);
+}
+
+.topbar__inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   max-width: 1300px;
-  margin: var(--space-3) auto 0 auto;
+  margin: 0 auto;
   padding: var(--space-3) var(--space-5);
-  border: 1px solid var(--color-rule);
-  border-radius: 12px;
-  background: var(--color-surface);
 }
 
 .topbar__brand {
@@ -1402,23 +1409,59 @@ main.main--wide {
    treatment as .trophy-card--has-bg/.stat-card--has-bg elsewhere, so a
    page with no next race yet (hero_bg is none) still reads fine as a
    flat surface card. */
+/* Pulled up by main's own top padding so the hero sits flush against
+   the topbar above it, with no gap. */
+.ft-hero-wrap {
+  position: relative;
+  margin-top: calc(-1 * var(--space-5));
+  margin-bottom: var(--space-5);
+}
+
+/* A thin accent-colored sibling behind .ft-hero, same shape/position but
+   nudged down a few px — since .ft-hero's own diagonal clip hides
+   everything below its edge, this sliver is all that peeks out,
+   tracing the cut with a bright line (see Formula Ladder's reference
+   hero this was modeled on). Must stay a sibling, not a child/pseudo-
+   element of .ft-hero: clip-path on a parent clips its descendants too,
+   so a child couldn't poke out past it. */
+.ft-hero-accent {
+  position: absolute;
+  top: 5px;
+  width: 100vw;
+  height: 100%;
+  margin-left: calc(50% - 50vw);
+  background: linear-gradient(to right, var(--color-accent), rgba(232, 220, 59, 0));
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 56px), 0 100%);
+}
+
+/* Full-bleed: breaks out of main's centered, padded column to span the
+   whole viewport width, while .ft-hero__inner keeps the actual content
+   aligned with the rest of the page (same max-width as main--wide). The
+   diagonal clip-path echoes the race cards' slant at hero scale. */
 .ft-hero {
   position: relative;
-  border-radius: 8px;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
   background: var(--color-surface);
-  padding: var(--space-5);
-  margin-bottom: var(--space-5);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-4);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 56px), 0 100%);
 }
 
 .ft-hero--has-bg {
   background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.88)), var(--row-bg);
   background-size: cover;
   background-position: center;
+}
+
+.ft-hero__inner {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 72px var(--space-5) calc(var(--space-5) + 56px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
 
 .ft-hero__info {
@@ -1429,7 +1472,7 @@ main.main--wide {
 .ft-hero__banner {
   display: block;
   width: 100%;
-  max-width: 280px;
+  max-width: 380px;
   height: auto;
   margin-bottom: var(--space-2);
 }
@@ -1450,7 +1493,7 @@ main.main--wide {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
 .ft-hero__fact {
@@ -1460,8 +1503,9 @@ main.main--wide {
 }
 
 .ft-hero__fact-icon {
-  font-size: 1.1rem;
-  line-height: 1.4;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-accent);
 }
 
 .ft-hero__fact-label {
@@ -1496,6 +1540,7 @@ main.main--wide {
 .ft-hero__actions {
   display: flex;
   gap: var(--space-2);
+  margin-top: calc(var(--space-5) * 2);
 }
 
 .ft-hero__cards {
@@ -1726,7 +1771,6 @@ main.main--wide {
   display: flex;
   align-items: stretch;
   gap: var(--space-4);
-  padding: var(--space-3);
   border: 1px solid var(--color-rule);
   border-radius: 8px;
   background: var(--color-surface);
@@ -1740,16 +1784,30 @@ a.race-card:focus-visible {
   background: var(--color-surface-raised);
 }
 
+/* Flush against the card's own left/top/bottom edges (no card padding
+   on this side — see .race-card__info/__countdown below, which carry
+   the padding instead) and rounded to match the card's own corners on
+   the left only, since the right edge butts straight into the info
+   column. */
 .race-card__image {
   position: relative;
-  width: 220px;
-  height: 124px;
+  width: 280px;
   flex-shrink: 0;
-  border-radius: 6px;
+  border-radius: 8px 0 0 8px;
+  overflow: hidden;
+}
+
+/* The photo gets the slanted cut (its own layer, not .race-card__image
+   itself), so the logo badge — a sibling, not a descendant of the
+   clipped element — stays a plain rectangle and never gets clipped
+   by the slant. */
+.race-card__photo {
+  position: absolute;
+  inset: 0;
   background-color: var(--color-ground);
   background-size: cover;
   background-position: center;
-  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%);
 }
 
 .race-card__logo {
@@ -1771,6 +1829,7 @@ a.race-card:focus-visible {
   gap: var(--space-1);
   min-width: 0;
   flex: 1;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
 }
 
 .race-card__round {
@@ -1838,6 +1897,7 @@ a.race-card:focus-visible {
   flex-shrink: 0;
   min-width: 140px;
   text-align: center;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
 }
 
 .race-card__days {
@@ -2482,6 +2542,73 @@ a.race-card:focus-visible {
   overflow-x: auto;
 }
 
+/* ── Track map (Results detail page, round already raced) ──────
+   Compact — the facts already shown in .race-preview live in the page
+   header/results table here, so this is just the map, not a full
+   .race-preview re-layout. */
+
+.race-track-map__img {
+  display: block;
+  max-width: 420px;
+  max-height: 260px;
+  margin: var(--space-4) auto;
+}
+
+/* ── Track preview (Results detail page, round not yet raced) ── */
+
+.race-preview__body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4);
+}
+
+.race-preview__map {
+  flex: 1 1 420px;
+  max-width: 480px;
+  height: auto;
+}
+
+.race-preview__map--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 240px;
+  color: var(--color-text-dim);
+  background: var(--color-surface-raised);
+  border-radius: 4px;
+}
+
+.race-preview__facts {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.race-preview__fact-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+  margin-bottom: 2px;
+}
+
+.race-preview__fact-value {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .race-preview__body {
+    flex-direction: column;
+  }
+
+  .race-preview__map {
+    max-width: 100%;
+  }
+}
+
 /* Reused outside the schedule page too (a bold standalone label, e.g.
    empty-state CTA cards on the draft/mock-draft pages) — kept even
    though this file no longer uses the .session-card box it originally
@@ -2626,6 +2753,29 @@ a.race-card:focus-visible {
 .form-submit--secondary:hover {
   background: var(--color-surface-raised);
   color: var(--color-text);
+}
+
+.ft-hero__actions .form-submit--secondary {
+  background: var(--color-accent-blue);
+  color: #fff;
+  border-color: var(--color-accent-blue);
+}
+
+.ft-hero__actions .form-submit--secondary:hover {
+  background: #1a5ed0;
+  color: #fff;
+}
+
+.ft-hero__actions .form-submit {
+  transition: box-shadow 0.15s ease;
+}
+
+.ft-hero__actions .form-submit:not(.form-submit--secondary):hover {
+  box-shadow: 0 0 14px rgba(232, 220, 59, 0.6);
+}
+
+.ft-hero__actions .form-submit--secondary:hover {
+  box-shadow: 0 0 14px rgba(34, 114, 241, 0.6);
 }
 
 .role-badge {
@@ -3368,7 +3518,7 @@ a.race-card:focus-visible {
    into the 768px block below, since the other rules there are tied to
    actual phone-sized layouts. */
 @media (max-width: 900px) {
-  .topbar {
+  .topbar__inner {
     flex-wrap: wrap;
     row-gap: var(--space-2);
   }
@@ -3461,6 +3611,12 @@ a.race-card:focus-visible {
   .race-card__image {
     width: 100%;
     height: 160px;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .race-card__info,
+  .race-card__countdown {
+    padding-left: var(--space-3);
   }
 
   .race-card__countdown {
