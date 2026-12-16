@@ -546,6 +546,14 @@ main.main--wide {
   max-width: 1300px;
 }
 
+/* Results detail page only — its 2-up box grid needs more room per box
+   than the standard wide pages (long team/driver names plus 8 data
+   columns in the Race Results/Qualifying tables) to avoid the inner
+   tables needing a horizontal scroll at normal viewport widths. */
+main.main--xwide {
+  max-width: 1700px;
+}
+
 /* Page-open/refresh entrance — fade-in.js tags each of main's direct
    children with this class and sets --fade-delay per element so they
    cascade in top to bottom instead of all popping in at once, then
@@ -1628,6 +1636,81 @@ main.main--wide {
   }
 }
 
+/* Results-page hero: same full-bleed clipped shell as the schedule
+   page's .ft-hero (reuses .ft-hero-wrap/.ft-hero-accent/.ft-hero--has-bg
+   as-is), but with centered content instead of the schedule's left-
+   aligned info/cards split — modeled on iRacing's own results-screen
+   header (badges, italic title flanked by accent rules, meta line). */
+.ft-hero__center {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 56px var(--space-5) 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+}
+
+.ft-hero__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.ft-hero__badge {
+  max-height: 64px;
+  width: auto;
+  object-fit: contain;
+}
+
+.ft-hero__badges-divider {
+  width: 1px;
+  align-self: stretch;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.ft-hero__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: "Poppins", var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 2rem;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.ft-hero__title-rule {
+  width: 56px;
+  height: 2px;
+  background: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.ft-hero__meta {
+  color: var(--color-text-dim);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.ft-hero--has-bg .ft-hero__meta {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@media (max-width: 768px) {
+  .ft-hero__title {
+    font-size: 1.4rem;
+    gap: var(--space-2);
+  }
+
+  .ft-hero__title-rule {
+    width: 28px;
+  }
+}
+
 /* ── Race cards (Schedule page) ──────────────────────────────
    Round-by-round cards: track photo + logo badge, round/title/meta/
    status/podium, and a countdown or "N days to go" on the right. */
@@ -2542,16 +2625,533 @@ a.race-card:focus-visible {
   overflow-x: auto;
 }
 
-/* ── Track map (Results detail page, round already raced) ──────
-   Compact — the facts already shown in .race-preview live in the page
-   header/results table here, so this is just the map, not a full
-   .race-preview re-layout. */
+/* Prev/Next controls table_pagination.js inserts after a paginated
+   table (only when the field is bigger than one page's worth of
+   rows — see that file). */
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+}
 
-.race-track-map__img {
+.table-pagination__btn {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  color: var(--color-text);
+  width: 28px;
+  height: 28px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.table-pagination__btn:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.table-pagination__btn:disabled {
+  color: var(--color-text-dim);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.table-pagination__label {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+  white-space: nowrap;
+}
+
+/* ── Results detail page: 4-box grid — Race Summary, Race Results,
+   Qualifying Results, Track Details (in that order, top-to-bottom
+   left-to-right). Each box is its own .tower so they already get the
+   site's standard card chrome; this just lays out what's inside. ── */
+
+.race-results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+/* Each cell stretches to match its row's tallest box (Race Summary's
+   podium+awards+stats usually runs longer than a 10-row results table)
+   — the heading stays put at its natural height, and the .tower below
+   it grows to fill the rest so the box border/background reaches the
+   same bottom edge as its row partner instead of leaving a gap. */
+.race-results-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.race-results-grid .tower {
+  margin-top: 0;
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .race-results-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Each box's title lives above its .tower, not inside it — bigger and
+   colored per box so the page reads as four distinct sections at a
+   glance instead of four identical gray cards. */
+.race-box-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 var(--space-2) 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid currentColor;
+}
+
+.race-box-heading svg {
+  flex-shrink: 0;
+}
+
+.race-box-heading--gold {
+  color: var(--color-gold);
+}
+
+.race-box-heading--teal {
+  color: #3fc5c9;
+}
+
+.race-box-heading--blue {
+  color: var(--color-accent-blue);
+}
+
+.race-box-heading--bronze {
+  color: var(--color-bronze);
+}
+
+.race-summary-subheader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-gold);
+}
+
+.race-summary-subheader svg {
+  flex-shrink: 0;
+}
+
+.race-summary-subheader:not(:first-child) {
+  margin-top: var(--space-2);
+}
+
+/* Generic 3-up grid of .stat-card tiles — awards, race statistics, and
+   the track-facts/conditions rows in Track Details all share this same
+   shape, just with different cards inside. */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+@media (max-width: 520px) {
+  .tile-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Race Statistics — one unified card, not individual .stat-card boxes
+   (same reasoning as Track Details' conditions row): a flat 3-up grid
+   of label/value pairs inside a single bordered panel, each value in
+   its own accent color per the reference design. */
+.race-stats-panel {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4) var(--space-2);
+  margin: var(--space-2) var(--space-3) var(--space-3);
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .race-stats-panel {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.race-stats-panel__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-1);
+}
+
+.race-stats-panel__value {
+  font-family: var(--font-data);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.race-stats-panel__value-meta {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-text-dim);
+}
+
+.race-stats-panel__value--clean {
+  color: var(--color-positive);
+}
+
+.race-stats-panel__value--caution {
+  color: #e0b429;
+}
+
+.race-stats-panel__value--heavy {
+  color: var(--color-negative);
+}
+
+.podium-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.race-summary-subheader + .podium-row {
+  padding-top: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .podium-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Tinted-dark-fill + colored-accent treatment, same language as the
+   Awards tiles below — dark cards throughout the site read better than
+   solid light medal-color fills with dark text, which fought the page's
+   dark theme. */
+.podium-tile {
+  border: 1px solid var(--color-rule);
+  border-top: 3px solid var(--tile-color, transparent);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--tile-bg, var(--color-surface-raised));
+  color: var(--color-text);
+  text-align: center;
+}
+
+.podium-tile__trophy {
   display: block;
-  max-width: 420px;
-  max-height: 260px;
-  margin: var(--space-4) auto;
+  margin: 0 auto var(--space-1);
+  color: var(--tile-color, var(--color-text-dim));
+}
+
+.podium-tile__body {
+  padding: var(--space-2) var(--space-3);
+}
+
+.podium-tile--gold {
+  --tile-color: var(--color-gold);
+  --tile-bg: rgba(232, 220, 59, 0.14);
+}
+
+.podium-tile--silver {
+  --tile-color: var(--color-silver);
+  --tile-bg: rgba(193, 199, 214, 0.12);
+}
+
+.podium-tile--bronze {
+  --tile-color: var(--color-bronze);
+  --tile-bg: rgba(209, 135, 74, 0.14);
+}
+
+/* Winner sits in the middle, visually elevated above 2nd/3rd either
+   side of it — matches the reference podium screenshot's raised
+   center-of-three layout rather than three equal-height tiles. */
+.podium-tile--winner {
+  box-shadow: 0 6px 20px rgba(232, 220, 59, 0.2);
+}
+
+.podium-tile--winner .podium-tile__body {
+  padding-top: calc(var(--space-3) + 14px);
+}
+
+.podium-tile__place {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--tile-color, var(--color-text-dim));
+}
+
+.podium-tile__driver {
+  font-weight: 700;
+  margin: 2px 0;
+}
+
+/* Footer strip, not stacked rows — a darker ribbon across the bottom of
+   the tile with Best Lap/Gap/Inc side by side on one line, matching the
+   reference podium screenshot's layout. */
+.podium-tile__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.podium-tile__stat-label {
+  font-family: var(--font-data);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-dim);
+}
+
+.podium-tile__stat-value {
+  font-family: var(--font-data);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* Award tiles — each award gets its own color identity so the Awards
+   row reads at a glance instead of six identical gray boxes: a deeper
+   tinted fill per card, a solid-color icon badge, and centered text,
+   matching the reference design's circular-icon award cards rather
+   than a left-border accent strip. */
+.award-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: var(--space-4) var(--space-3);
+  border-radius: 8px;
+  background: var(--tile-bg, var(--color-surface-raised));
+}
+
+.award-tile__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  margin-bottom: var(--space-2);
+  background: var(--tile-color, var(--color-text-dim));
+  color: #14161f;
+}
+
+.award-tile__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--tile-color, var(--color-text-dim));
+}
+
+.award-tile__value {
+  font-family: var(--font-data);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 2px 0;
+}
+
+.award-tile__driver {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+}
+
+.award-tile--purple {
+  --tile-color: #b088f9;
+  --tile-bg: rgba(99, 70, 184, 0.3);
+}
+
+.award-tile--green {
+  --tile-color: #4fd87c;
+  --tile-bg: rgba(39, 128, 76, 0.3);
+}
+
+.award-tile--blue {
+  --tile-color: var(--color-accent-blue);
+  --tile-bg: rgba(34, 84, 161, 0.3);
+}
+
+.award-tile--gold {
+  --tile-color: var(--color-gold);
+  --tile-bg: rgba(145, 112, 30, 0.3);
+}
+
+.award-tile--red {
+  --tile-color: #e8604f;
+  --tile-bg: rgba(161, 61, 48, 0.3);
+}
+
+.award-tile--teal {
+  --tile-color: #3fc5c9;
+  --tile-bg: rgba(31, 117, 120, 0.3);
+}
+
+/* Qualifying results — pole position gets the same highlight treatment
+   as a fastest-lap cell in the race results table. */
+.session-results-table__pole {
+  background: rgba(232, 220, 59, 0.18);
+}
+
+/* Track Details box — the only box with a photographic background
+   (the track's own blurred wide shot, --row-bg set inline per round,
+   same overlay-gradient-over-image technique as .stat-card--has-bg
+   elsewhere) rather than the plain .tower surface color. */
+.tower--track-bg {
+  background-image: linear-gradient(rgba(10, 12, 18, 0.45), rgba(10, 12, 18, 0.65)), var(--row-bg);
+  background-size: cover;
+  background-position: center;
+}
+
+.track-details__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.track-details__logo {
+  max-width: 64px;
+  max-height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.track-details__divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-rule);
+}
+
+.track-details__name {
+  font-family: "Poppins", var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 1.3rem;
+}
+
+.track-details__config {
+  font-family: "Poppins", var(--font-display);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+}
+
+/* Compact fact chips anchored under the header's left edge, rather than
+   stretching full-width like the generic .tile-grid — these three are
+   secondary detail, not the focal point of the box. */
+.track-details__facts {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.track-details__facts .stat-card {
+  width: 132px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.track-details__facts .stat-card__label {
+  font-size: 0.65rem;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+.track-details__facts .stat-card__value {
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+/* Glassy rather than opaque, since these now sit on top of a photo. */
+.tower--track-bg .track-details__facts .stat-card {
+  background: rgba(10, 12, 18, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.track-details__map {
+  display: block;
+  max-width: 680px;
+  max-height: 440px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+}
+
+.track-details__map img {
+  display: block;
+  max-width: 100%;
+  max-height: 440px;
+  margin: 0 auto;
+}
+
+/* Track Conditions — a single section of plain icon+label+value rows,
+   not individual .stat-card boxes (unlike the Turns/Race Distance/
+   Drivers facts above), matching the reference design's bottom bar. */
+.track-details__conditions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  margin-top: var(--space-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 12, 18, 0.55);
+}
+
+.track-details__condition {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.track-details__condition-icon {
+  color: var(--color-accent-blue);
+  flex-shrink: 0;
+}
+
+.track-details__condition-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+}
+
+.track-details__condition-value {
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .track-details__conditions {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 /* ── Track preview (Results detail page, round not yet raced) ── */
@@ -2663,6 +3263,11 @@ a.race-card:focus-visible {
   font-weight: 600;
 }
 
+.fastest-lap-icon {
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+
 .session-results-table__driver {
   display: inline-flex;
   align-items: center;
@@ -2676,6 +3281,22 @@ a.race-card:focus-visible {
 }
 
 .session-results-table__qual-loss {
+  color: var(--color-negative);
+}
+
+/* Incident-count severity — same red/green convention as the +/- gain/
+   loss columns, plus an amber middle tier: 0 is clean, 1-3 is a normal
+   amount of contact, 4+ starts to flag a rough race. Used by both the
+   Race Results table's Inc column and the podium cards' Inc stat. */
+.incidents-value--clean {
+  color: var(--color-positive);
+}
+
+.incidents-value--caution {
+  color: #e0b429;
+}
+
+.incidents-value--heavy {
   color: var(--color-negative);
 }
 

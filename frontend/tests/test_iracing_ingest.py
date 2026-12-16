@@ -23,7 +23,9 @@ import pytest
 
 from app.services.iracing_ingest import (
     JsonParseError,
+    RACE_SESSION_TYPE,
     _format_interval,
+    _parse_weather,
     _ticks_to_time_str,
     compute_sim_scores,
     match_participants,
@@ -76,6 +78,72 @@ def test_format_interval_lapped_computes_laps_down():
     assert _format_interval(-1, leader_laps=36, driver_laps=11) == "-25 L"
 
 
+def _race_session_with_weather(weather_result: dict | None) -> dict:
+    return {
+        "session_results": [{"simsession_type": RACE_SESSION_TYPE, "weather_result": weather_result}],
+        "weather": {"track_water": 0},
+    }
+
+
+def test_parse_weather_converts_celsius_and_kph_and_decodes_enums():
+    weather = _parse_weather(
+        _race_session_with_weather(
+            {
+                "avg_temp": 18.414915,  # Celsius (temp_units 1)
+                "temp_units": 1,
+                "avg_wind_speed": 26.370079,  # km/h (wind_units 1)
+                "wind_units": 1,
+                "avg_wind_dir": 90,  # due east
+                "avg_rel_humidity": 96.62917,
+                "avg_skies": 3,
+                "precip_time_pct": 100,
+            }
+        )
+    )
+    assert weather == {
+        "sim_temperature_f": 65,  # 18.41C -> 65.1F, rounded
+        "sim_conditions": "Overcast",
+        "sim_humidity": "97%",
+        "sim_wind": "16.4 mph E",
+        "sim_rain_chance": "100%",
+        "sim_track_water": "None",
+    }
+
+
+def test_parse_weather_keeps_fahrenheit_and_mph_as_is():
+    weather = _parse_weather(
+        _race_session_with_weather(
+            {
+                "avg_temp": 72.0,
+                "temp_units": 0,
+                "avg_wind_speed": 5.0,
+                "wind_units": 0,
+                "avg_wind_dir": 0,
+                "avg_rel_humidity": 50.0,
+                "avg_skies": 0,
+                "precip_time_pct": 0,
+            }
+        )
+    )
+    assert weather["sim_temperature_f"] == 72
+    assert weather["sim_wind"] == "5.0 mph N"
+    assert weather["sim_conditions"] == "Clear"
+
+
+def test_parse_weather_missing_result_falls_back_to_none():
+    # No weather_result at all (an older export, or a non-weather-enabled
+    # session) — every field comes back None so callers fall back to
+    # their own admin-curated override dicts instead of showing bogus data.
+    assert _parse_weather(_race_session_with_weather(None)) == {
+        "sim_temperature_f": None,
+        "sim_conditions": None,
+        "sim_humidity": None,
+        "sim_wind": None,
+        "sim_rain_chance": None,
+        "sim_track_water": None,
+    }
+
+
 def test_parse_event_json_against_real_hosted_fixture_event_block():
     parsed = parse_event_json(_fixture_bytes())
     assert parsed["event"] == {
@@ -94,6 +162,13 @@ def test_parse_event_json_against_real_hosted_fixture_event_block():
         # doesn't exist.
         "strength_of_field": 1323,
         "special_event_type": None,
+        # Parsed from the Race session's own weather_result.
+        "sim_temperature_f": 69,
+        "sim_conditions": "Mostly cloudy skies",
+        "sim_humidity": "83%",
+        "sim_wind": "18.2 mph N",
+        "sim_rain_chance": "0%",
+        "sim_track_water": "None",
         # This event has only one split, so there's nothing to report.
         "split_number": None,
         "split_total": None,

@@ -27,6 +27,31 @@ from app.services.participants import list_iracing_cust_id_lookup
 RACE_SESSION_TYPE = 6
 QUALIFY_SESSION_TYPE = 4
 
+# iRacing's own weather enums — not formally documented in the public Data
+# API reference (confirmed via the Aydsko client library's docs, which type
+# every one of these as plain ints with no value list), so this mapping is
+# inferred from iRacing's own 4-option weather editor terminology (Clear/
+# Partly Cloudy/Mostly Cloudy/Overcast) and cross-checked against a real
+# export where avg_skies climbed 1 -> 2 -> 3 across Practice -> Qualify ->
+# Race alongside rising avg_cloud_cover_pct (47% -> ~70% -> 96%) and
+# eventual rain — consistent with 0-indexed Clear..Overcast. TRACK_WATER_
+# LABELS is the standard 8-level wetness scale iRacing's own rain system
+# articles/community docs describe (Dry through Wet); unconfirmed against
+# an official enum list, so treat as best-effort and correct here if a
+# future round's rendered label looks wrong.
+SKY_LABELS = {0: "Clear", 1: "Partly cloudy skies", 2: "Mostly cloudy skies", 3: "Overcast"}
+TRACK_WATER_LABELS = {
+    0: "None",
+    1: "Mostly dry",
+    2: "Very lightly damp",
+    3: "Lightly damp",
+    4: "Moderately damp",
+    5: "Very damp",
+    6: "Extremely damp",
+    7: "Wet",
+}
+WIND_COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
 # iRacing's sentinel for "this isn't tied to an official series season"
 # (a Hosted session, this league's actual race format) — season_year/
 # season_quarter/race_week_num all come back as placeholder values
@@ -78,6 +103,12 @@ RACE_EVENT_COLUMNS = [
     "race_week",
     "strength_of_field",
     "special_event_type",
+    "sim_temperature_f",
+    "sim_conditions",
+    "sim_humidity",
+    "sim_wind",
+    "sim_rain_chance",
+    "sim_track_water",
     "season_id",
     "ff_round_number",
     "ff_round_name",
@@ -185,6 +216,56 @@ def _compute_split_info(data: dict) -> tuple[int | None, int | None]:
     return split_ids.index(subsession_id) + 1, len(split_ids)
 
 
+def _parse_weather(data: dict) -> dict:
+    """Real track conditions for the Track Details box, pulled from the
+    Race session's own weather_result (the actual measured conditions
+    during the race, not the pre-race forecast) plus the event-level
+    weather.track_water setting (the only place iRacing reports this —
+    there's no per-session measured equivalent). An export with no
+    weather_result (older format, or a non-weather-enabled session)
+    yields all-None here, so callers fall back to the admin-curated
+    override dicts in f1_schedule.py instead of showing a blank."""
+    race_session = _select_session(data.get("session_results") or [], RACE_SESSION_TYPE)
+    weather_result = (race_session or {}).get("weather_result")
+    if not weather_result:
+        return {
+            "sim_temperature_f": None,
+            "sim_conditions": None,
+            "sim_humidity": None,
+            "sim_wind": None,
+            "sim_rain_chance": None,
+            "sim_track_water": None,
+        }
+
+    temp_c_or_f = weather_result.get("avg_temp")
+    temperature_f = (
+        round(temp_c_or_f * 9 / 5 + 32) if weather_result.get("temp_units") == 1 else round(temp_c_or_f)
+    ) if temp_c_or_f is not None else None
+
+    wind_speed = weather_result.get("avg_wind_speed")
+    wind_mph = (
+        wind_speed * 0.621371 if weather_result.get("wind_units") == 1 else wind_speed
+    ) if wind_speed is not None else None
+    wind_dir_deg = weather_result.get("avg_wind_dir")
+    wind = None
+    if wind_mph is not None:
+        compass = WIND_COMPASS[round((wind_dir_deg or 0) / 45) % 8]
+        wind = f"{wind_mph:.1f} mph {compass}"
+
+    humidity = weather_result.get("avg_rel_humidity")
+    rain_chance = weather_result.get("precip_time_pct")
+    track_water_code = (data.get("weather") or {}).get("track_water")
+
+    return {
+        "sim_temperature_f": temperature_f,
+        "sim_conditions": SKY_LABELS.get(weather_result.get("avg_skies")),
+        "sim_humidity": f"{round(humidity)}%" if humidity is not None else None,
+        "sim_wind": wind,
+        "sim_rain_chance": f"{round(rain_chance)}%" if rain_chance is not None else None,
+        "sim_track_water": TRACK_WATER_LABELS.get(track_water_code),
+    }
+
+
 def _parse_event_block_json(data: dict) -> dict:
     track = data["track"]
     is_hosted = data.get("season_id", HOSTED_SEASON_ID_SENTINEL) == HOSTED_SEASON_ID_SENTINEL
@@ -211,6 +292,7 @@ def _parse_event_block_json(data: dict) -> dict:
         "special_event_type": (
             None if special_event_text in (None, "Not a special event") else special_event_text
         ),
+        **_parse_weather(data),
         # Not a race_events column — carried through only for
         # team_event_results.py, dropped before the race_events insert
         # via RACE_EVENT_COLUMNS.

@@ -9,6 +9,7 @@ from postgrest.exceptions import APIError
 from app.services.constructor_draft import get_pairs
 from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown, get_season_id
 from app.services.f1_schedule import (
+    compute_race_summary,
     get_season_timeline,
     get_sim_session_details_by_round,
     get_upcoming_races,
@@ -255,6 +256,10 @@ def ft_result_detail(request: Request, season: int, round_number: int):
     # in that dropdown.
     gp_races = [r for r in timeline if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
 
+    race_summary = None
+    if race["sim_session_detail"] and race["sim_session_detail"]["results"]:
+        race_summary = compute_race_summary(race["sim_session_detail"])
+
     return templates.TemplateResponse(
         request,
         "ft_result_detail.html",
@@ -263,6 +268,7 @@ def ft_result_detail(request: Request, season: int, round_number: int):
             "seasons": seasons,
             "selected_season": selected_season,
             "gp_races": gp_races,
+            "race_summary": race_summary,
         },
     )
 

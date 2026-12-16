@@ -121,6 +121,7 @@ SIM_TEMPERATURE_BY_ROUND: dict[str, dict[int, int]] = {
         11: 71,
         12: 69,
         13: 84,
+        21: 68,
         23: 66,  # World Wide Technology Raceway (Gateway)
     },
     "2027": {},
@@ -140,9 +141,37 @@ SIM_CONDITIONS_BY_ROUND: dict[str, dict[int, str]] = {
         11: "No rain",
         12: "No rain",
         13: "No rain",
-        21: "6% rain",
+        21: "Mostly cloudy skies",
         22: "100% rain",  # Lime Rock, tonight
         23: "No rain",
+    },
+    "2027": {},
+}
+
+# Additional track-conditions fields for the Track Details box — like the
+# temperature/sky dicts above, set by league admin as real data comes in;
+# a round with no entry here just renders a blank ("—") for that field
+# rather than a guessed default (unlike temperature/sky, which do have
+# defaults, these have none since there's no sane placeholder for them).
+SIM_HUMIDITY_BY_ROUND: dict[str, dict[int, str]] = {
+    "2026": {},
+    "2027": {},
+}
+SIM_WIND_BY_ROUND: dict[str, dict[int, str]] = {
+    "2026": {
+        21: "1.9 mph SW",
+    },
+    "2027": {},
+}
+SIM_RAIN_CHANCE_BY_ROUND: dict[str, dict[int, str]] = {
+    "2026": {
+        21: "0%",
+    },
+    "2027": {},
+}
+SIM_TRACK_WATER_BY_ROUND: dict[str, dict[int, str]] = {
+    "2026": {
+        21: "None",
     },
     "2027": {},
 }
@@ -309,6 +338,23 @@ def _get_paid_track_names() -> set[str]:
         .data
     )
     return {row["name"] for row in rows}
+
+
+def _get_track_turns() -> dict[str, int]:
+    """Track names (not round-keyed) -> turn count, from the
+    iracing_tracks table — same keyed-by-identity reasoning as
+    _get_paid_track_names, and the same table. A track with no turns
+    value yet (no map image to count from) is simply absent here, so
+    callers fall back to showing a blank rather than a guessed number."""
+    rows = (
+        public_client()
+        .table("iracing_tracks")
+        .select("name, turns")
+        .not_.is_("turns", "null")
+        .execute()
+        .data
+    )
+    return {row["name"]: row["turns"] for row in rows}
 
 
 def _race_datetime(race: dict) -> datetime:
@@ -529,6 +575,37 @@ def _parse_lap_time_seconds(text: str | None) -> float | None:
         return None
 
 
+def _format_gap_display(raw: str | None) -> str | None:
+    """iRacing's own import stores a gap as a negative delta behind the
+    leader ("-34.766", "-1:12.125") or a lapped-down count ("-2 L") —
+    see _format_interval in iracing_ingest.py, which this deliberately
+    doesn't touch (that string is the source-of-truth import format,
+    confirmed against iRacing's own CSV export). The results page shows
+    gaps as a plain positive distance instead (explicit "+" prefix, same
+    convention as the Positions Gained award), rounded to the nearest
+    hundredth — millisecond precision reads as false precision for a
+    casual gap column. Rounds via integer centisecond math (not
+    round(seconds, 2)) so float/binary rounding can't nudge a value
+    like "x.125" to the wrong side."""
+    if not raw:
+        return raw
+    text = raw.lstrip("-")
+    if text.endswith(" L"):
+        return f"+{text}"
+    minutes_part, sep, rest = text.rpartition(":")
+    sec_str, _, milli_str = rest.partition(".")
+    try:
+        total_ms = (int(minutes_part) * 60_000 if sep else 0) + int(sec_str) * 1000 + int(milli_str.ljust(3, "0")[:3])
+    except ValueError:
+        return text
+    rounded_ms = ((total_ms + 5) // 10) * 10
+    minutes, rem_ms = divmod(rounded_ms, 60_000)
+    seconds, ms = divmod(rem_ms, 1000)
+    hundredths = ms // 10
+    formatted = f"{minutes}:{seconds:02d}.{hundredths:02d}" if minutes else f"{seconds:02d}.{hundredths:02d}"
+    return f"+{formatted}"
+
+
 def list_seasons_with_sim_results() -> list[str]:
     """Season names (e.g. ["2026"]) that have at least one race_events
     row — for the Results page's season picker, so it doesn't offer a
@@ -625,7 +702,7 @@ def get_sim_session_details_by_round(season_id: str) -> dict[int, dict]:
                 "car_class": row["car_class"],
                 "car_number": row["car_number"],
                 "status": row["status"],
-                "interval": row["interval"],
+                "interval": _format_gap_display(row["interval"]),
                 "laps_led": row["laps_led"],
                 "laps_completed": row["laps_completed"],
                 "incidents": row["incidents"],
@@ -664,9 +741,126 @@ def get_sim_session_details_by_round(season_id: str) -> dict[int, dict]:
             "race_week": event["race_week"],
             "strength_of_field": event["strength_of_field"],
             "special_event_type": event["special_event_type"],
+            # Real conditions parsed at import time (iracing_ingest.py's
+            # _parse_weather) — None for an import predating this field,
+            # in which case the caller falls back to its own admin-curated
+            # override dicts instead of showing a blank.
+            "sim_temperature_f": event.get("sim_temperature_f"),
+            "sim_conditions": event.get("sim_conditions"),
+            "sim_humidity": event.get("sim_humidity"),
+            "sim_wind": event.get("sim_wind"),
+            "sim_rain_chance": event.get("sim_rain_chance"),
+            "sim_track_water": event.get("sim_track_water"),
             "results": results,
         }
     return detail_by_round
+
+
+def _format_lap_seconds(seconds: float | None) -> str | None:
+    """Inverse of _parse_lap_time_seconds, for displaying a computed
+    value (an average, a gap) back in the site's own "1:35.381" form."""
+    if seconds is None:
+        return None
+    minutes, rest = divmod(seconds, 60)
+    return f"{int(minutes)}:{rest:06.3f}" if minutes else f"{rest:.3f}"
+
+
+def compute_race_summary(detail: dict) -> dict:
+    """Podium(s)/awards/stats for the Race Summary box on a round's
+    results page — derived entirely from that round's own results, never
+    a second source of truth. Split into a podium per car_class only
+    when a race actually ran more than one class (today's single-class
+    FIA F4 series never does) — multiclass sim events would otherwise
+    need their Pro/Am splits hand-maintained somewhere, which this avoids
+    by reading the classes straight off the results themselves."""
+    results = detail["results"]
+
+    class_names = sorted({r["car_class"] for r in results if r["car_class"]})
+    podiums = []
+    groups = [(None, results)] if len(class_names) <= 1 else [
+        (name, [r for r in results if r["car_class"] == name]) for name in class_names
+    ]
+    for class_name, group in groups:
+        ranked = sorted(
+            (r for r in group if r["position"] is not None),
+            key=lambda r: r["position"],
+        )[:3]
+        if not ranked:
+            continue
+        leader_interval = ranked[0]["interval"]
+        podiums.append(
+            {
+                "class_name": class_name,
+                "drivers": [
+                    {
+                        "class_position": i + 1,
+                        "driver_name": r["driver_name"],
+                        "car_number": r["car_number"],
+                        "car": r["car"],
+                        "team_name": r["team_name"],
+                        "team_logo_url": r["team_logo_url"],
+                        "fastest_lap_time": r["fastest_lap_time"],
+                        "interval": "Leader" if i == 0 else (r["interval"] or "—"),
+                        "incidents": r["incidents"],
+                    }
+                    for i, r in enumerate(ranked)
+                ],
+            }
+        )
+
+    fastest_lap = next((r for r in results if r["is_fastest_lap"]), None)
+    cleanest_drive = min(
+        (r for r in results if r["incidents"] is not None), key=lambda r: r["incidents"], default=None
+    )
+    gains = [
+        (r, r["start_position"] - r["position"])
+        for r in results
+        if r["start_position"] is not None and r["position"] is not None
+    ]
+    positions_gained, positions_gained_value = max(gains, key=lambda pair: pair[1], default=(None, None))
+    pole_position = next((r for r in results if r["start_position"] == 1), None)
+    most_laps_led = max(
+        (r for r in results if r["laps_led"]), key=lambda r: r["laps_led"], default=None
+    )
+    consistency = [
+        (r, _parse_lap_time_seconds(r["average_lap_time"]) - _parse_lap_time_seconds(r["fastest_lap_time"]))
+        for r in results
+        if _parse_lap_time_seconds(r["average_lap_time"]) is not None
+        and _parse_lap_time_seconds(r["fastest_lap_time"]) is not None
+    ]
+    most_consistent, most_consistent_value = min(consistency, key=lambda pair: pair[1], default=(None, None))
+
+    awards = {
+        "fastest_lap": fastest_lap,
+        "cleanest_drive": cleanest_drive,
+        "positions_gained": positions_gained,
+        "positions_gained_value": positions_gained_value,
+        "pole_position": pole_position,
+        "most_laps_led": most_laps_led,
+        "most_consistent": most_consistent,
+        "most_consistent_value": _format_lap_seconds(most_consistent_value),
+    }
+
+    total_laps = max((r["laps_completed"] for r in results if r["laps_completed"]), default=None)
+    half = total_laps / 2 if total_laps else None
+    over_half_distance = sum(
+        1 for r in results if half is not None and r["laps_completed"] and r["laps_completed"] >= half
+    )
+    incidents = [r["incidents"] for r in results if r["incidents"] is not None]
+    avg_lap_seconds = [
+        s for s in (_parse_lap_time_seconds(r["average_lap_time"]) for r in results) if s is not None
+    ]
+
+    stats = {
+        "over_half_distance": over_half_distance,
+        "total_drivers": len(results),
+        "clean_drivers": sum(1 for inc in incidents if inc == 0),
+        "avg_incidents": round(sum(incidents) / len(incidents), 1) if incidents else None,
+        "avg_lap": _format_lap_seconds(sum(avg_lap_seconds) / len(avg_lap_seconds)) if avg_lap_seconds else None,
+        "total_laps": total_laps,
+    }
+
+    return {"podiums": podiums, "awards": awards, "stats": stats}
 
 
 def _merge_schedule_with_results(
@@ -674,8 +868,10 @@ def _merge_schedule_with_results(
     schedule: list[dict],
     now: datetime,
     paid_track_names: set[str] = frozenset(),
+    track_turns: dict[str, int] | None = None,
     sim_session_details: dict[int, dict] | None = None,
 ) -> list[dict]:
+    track_turns = track_turns or {}
     sim_session_details = sim_session_details or {}
     races = []
     next_assigned = False
@@ -724,20 +920,55 @@ def _merge_schedule_with_results(
 
         track_name, _ = _split_track_name(formatted["iracing_track"])
         formatted["iracing_track_is_paid"] = track_name in paid_track_names
-
-        formatted["sim_temperature_f"] = SIM_TEMPERATURE_BY_ROUND.get(season_name, {}).get(
-            formatted["round_number"], SIM_TEMPERATURE_F
-        )
-        formatted["sim_conditions"] = SIM_CONDITIONS_BY_ROUND.get(season_name, {}).get(
-            formatted["round_number"], SIM_CONDITIONS
-        )
-        formatted["sim_laps"] = sim_race_laps(season_name, formatted["round_number"])
+        formatted["track_turns"] = track_turns.get(track_name)
 
         # Real per-round session detail (event + full results), not
         # placeholder data — a round has no entry here (and the schedule
         # page shows no dropdown at all for it) until an actual iRacing
         # CSV import exists for it.
-        formatted["sim_session_detail"] = sim_session_details.get(formatted["round_number"])
+        session_detail = sim_session_details.get(formatted["round_number"])
+        formatted["sim_session_detail"] = session_detail
+
+        # Prefer real conditions parsed from the import itself (see
+        # iracing_ingest.py's _parse_weather) over the admin-curated
+        # override dicts below — those dicts exist only as a placeholder
+        # for rounds imported before this field existed, or hand-entered
+        # ahead of an upload.
+        formatted["sim_temperature_f"] = (
+            (session_detail or {}).get("sim_temperature_f")
+            if session_detail and session_detail.get("sim_temperature_f") is not None
+            else SIM_TEMPERATURE_BY_ROUND.get(season_name, {}).get(
+                formatted["round_number"], SIM_TEMPERATURE_F
+            )
+        )
+        formatted["sim_conditions"] = (
+            session_detail.get("sim_conditions")
+            if session_detail and session_detail.get("sim_conditions") is not None
+            else SIM_CONDITIONS_BY_ROUND.get(season_name, {}).get(
+                formatted["round_number"], SIM_CONDITIONS
+            )
+        )
+        formatted["sim_humidity"] = (
+            session_detail.get("sim_humidity")
+            if session_detail and session_detail.get("sim_humidity") is not None
+            else SIM_HUMIDITY_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+        )
+        formatted["sim_wind"] = (
+            session_detail.get("sim_wind")
+            if session_detail and session_detail.get("sim_wind") is not None
+            else SIM_WIND_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+        )
+        formatted["sim_rain_chance"] = (
+            session_detail.get("sim_rain_chance")
+            if session_detail and session_detail.get("sim_rain_chance") is not None
+            else SIM_RAIN_CHANCE_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+        )
+        formatted["sim_track_water"] = (
+            session_detail.get("sim_track_water")
+            if session_detail and session_detail.get("sim_track_water") is not None
+            else SIM_TRACK_WATER_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+        )
+        formatted["sim_laps"] = sim_race_laps(season_name, formatted["round_number"])
 
         races.append(formatted)
 
@@ -758,10 +989,12 @@ def get_season_timeline(season: int, *, now: datetime | None = None) -> list[dic
         sim_session_details = get_sim_session_details_by_round(season_id)
 
     paid_track_names = _get_paid_track_names()
+    track_turns = _get_track_turns()
     return _merge_schedule_with_results(
         str(season),
         schedule,
         now,
-        paid_track_names,
-        sim_session_details,
+        paid_track_names=paid_track_names,
+        track_turns=track_turns,
+        sim_session_details=sim_session_details,
     )

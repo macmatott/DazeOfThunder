@@ -94,6 +94,18 @@ create table public.race_events (
     strength_of_field int,
     special_event_type text,
 
+    -- Real track conditions during the Race session, parsed from the
+    -- import's own weather_result (see app/services/iracing_ingest.py's
+    -- _parse_weather) — null for an import predating this field, or one
+    -- with no weather data at all; the Track Details page falls back to
+    -- its admin-curated override dicts in that case.
+    sim_temperature_f int,
+    sim_conditions text,
+    sim_humidity text,
+    sim_wind text,
+    sim_rain_chance text,
+    sim_track_water text,
+
     -- Maps this iRacing race to a round on the real F1 calendar. Nullable
     -- at import time — the CSV has no such link, an admin supplies it
     -- (e.g. "this counts as Round 7 — Hungary").
@@ -118,6 +130,12 @@ create table public.race_events (
 create table public.iracing_tracks (
     name text primary key,
     is_paid boolean not null default false,
+    -- Turn count for the Track Details page, read off this track's own
+    -- -map.png circuit diagram (highest numbered corner marker) rather
+    -- than an external official figure, so it always matches what's
+    -- actually drawn on the map shown alongside it. Null for a track
+    -- with no map image to count from yet.
+    turns int,
     updated_at timestamptz not null default now()
 );
 
