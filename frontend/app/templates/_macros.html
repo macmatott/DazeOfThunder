@@ -43,11 +43,14 @@
   {%- endif -%}
 {% endmacro %}
 
-{% macro race_row_team_cell(team_name, team_logo_url) %}
+{% macro race_row_team_cell(team_name, team_logo_url, logo_class="") %}
+  {# Logo only, no team name text — the logo is the identity here (see
+     the podium tiles and race-results team column, both wider/less
+     cramped since a name label isn't competing for space). alt carries
+     the team name for screen readers since there's no visible label. #}
   {% if team_name %}
     <span class="session-results-table__team">
-      {% if team_logo_url %}<img src="{{ team_logo_url }}" alt="" class="draft-pick-row__logo">{% endif %}
-      {{ team_name }}
+      {% if team_logo_url %}<img src="{{ team_logo_url }}" alt="{{ team_name }}" class="draft-pick-row__logo{% if logo_class %} {{ logo_class }}{% endif %}">{% else %}{{ team_name }}{% endif %}
     </span>
   {% else %}
     —
@@ -73,7 +76,7 @@
         {% for r in detail.results %}
           <tr>
             <td class="session-results-table__num">{{ r.position }}</td>
-            <td>{{ race_row_team_cell(r.team_name, r.team_logo_url) }}</td>
+            <td>{{ race_row_team_cell(r.team_name, r.team_logo_url, "draft-pick-row__logo--team-cell") }}</td>
             <td>{{ r.driver_name }}{% if r.is_ai %} <span class="tower__meta">(AI)</span>{% endif %}</td>
             <td class="session-results-table__num">{{ position_change_cell(r.start_position, r.position) }}</td>
             <td class="session-results-table__num{% if r.is_fastest_lap %} session-results-table__fastest-lap{% endif %}">
@@ -114,6 +117,145 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
+{% endmacro %}
+
+{% macro rank_change_badge(change) %}
+  {%- if change > 0 -%}
+    <span class="session-results-table__qual-gain">▲{{ change }}</span>
+  {%- elif change < 0 -%}
+    <span class="session-results-table__qual-loss">▼{{ -change }}</span>
+  {%- endif -%}
+{% endmacro %}
+
+{% macro championship_status_badge(row) %}
+  {# Hover/focus target for status_popover.js — the popover's own
+     content lives entirely in these data attributes rather than a
+     per-row hidden panel, since a 20+ driver field would otherwise mean
+     20+ always-in-the-DOM popovers for one shared script to manage. #}
+  <button type="button" class="status-badge status-badge--{{ row.status }}" data-status-trigger
+    data-status-title="{{ row.status_label }}"
+    data-status-detail="{{ row.status_detail }}"
+    data-status-best-possible="{{ row.best_possible }}"
+    data-status-rounds-remaining="{{ row.rounds_remaining }}"
+    data-status-drops="{{ row.drops_applied }} of {{ row.drops_max }}"
+    aria-label="{{ row.status_label }}">
+    {% if row.status == "clinched" %}
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5"/></svg>
+    {% elif row.status == "eliminated" %}
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    {% else %}
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/></svg>
+    {% endif %}
+  </button>
+{% endmacro %}
+
+{% macro drivers_championship_table(standings) %}
+  {# Standings as of one specific round (see
+     get_sim_standings_through_round) — same half-season best-9-of-12
+     total as the Standings page, just recomputed through that round
+     rather than the full season-to-date. Status is a mathematical-
+     elimination indicator (see _attach_championship_status), hover/
+     focus/tap for the full breakdown via status_popover.js. #}
+  <div class="race-row-results__scroll">
+    <table class="session-results-table" data-paginate data-page-size="15">
+      <thead>
+        <tr>
+          <th>Pos</th>
+          <th>Status</th>
+          <th>Driver</th>
+          <th>Points</th>
+          <th>Last</th>
+          <th>Wins</th>
+          <th>Podiums</th>
+          <th>Races</th>
+          <th>Poles</th>
+          <th>Fastest</th>
+          <th>Avg Start</th>
+          <th>Avg Finish</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in standings %}
+          <tr{% if not row.participated %} class="drivers-championship-table__row--dns"{% endif %}>
+            <td class="session-results-table__num">{{ row.position }} {{ rank_change_badge(row.rank_change) }}</td>
+            <td>{{ championship_status_badge(row) }}</td>
+            <td>{{ row.display_name }}{% if row.car_number %} #{{ row.car_number }}{% endif %}</td>
+            <td class="session-results-table__num">
+              {{ row.points }}
+              {%- if row.this_round_points > 0 %} <span class="session-results-table__qual-gain">+{{ row.this_round_points }}</span>
+              {%- elif row.this_round_points < 0 %} <span class="session-results-table__qual-loss">{{ row.this_round_points }}</span>
+              {%- endif %}
+            </td>
+            <td class="session-results-table__num">{{ "P" ~ row.last_finish if row.last_finish is not none else "—" }}</td>
+            <td class="session-results-table__num">{{ row.wins }}</td>
+            <td class="session-results-table__num">{{ row.podiums }}</td>
+            <td class="session-results-table__num">{{ row.races }}</td>
+            <td class="session-results-table__num">{{ row.poles }}</td>
+            <td class="session-results-table__num">{{ row.fastest_laps }}</td>
+            <td class="session-results-table__num">{{ row.avg_start if row.avg_start is not none else "—" }}</td>
+            <td class="session-results-table__num">{{ row.avg_finish if row.avg_finish is not none else "—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}
+
+{% macro constructors_championship_table(standings) %}
+  {# Constructors' Championship as of one specific round (see
+     get_constructor_standings_through_round) — Race Score is this
+     round's own blend (top scorer in full, the rest averaged in),
+     Season Total is the same blend of each member's half-season best-9
+     total through this round. Each row expands (native <details>, same
+     idiom as the Standings page's per-team breakdown) to show each
+     member's finish/points that round. #}
+  <div class="constructors-after">
+    <div class="constructors-after__summary constructors-after__summary--head">
+      <div class="constructors-after__pos">Pos</div>
+      <div>Constructor</div>
+      <div class="constructors-after__score">Race Score</div>
+      <div class="constructors-after__score">Season Total</div>
+    </div>
+    {% for row in standings %}
+      <details class="tower-row-toggle constructors-after__row">
+        <summary class="tower-row-toggle__summary constructors-after__summary">
+          <div class="constructors-after__pos">{{ row.position }}</div>
+          <div class="constructors-after__team">
+            {% if row.logo_url %}<img src="{{ row.logo_url }}" alt="" class="draft-pick-row__logo draft-pick-row__logo--constructors-after">{% endif %}
+            {{ row.display_name }}
+          </div>
+          <div class="constructors-after__score">{{ row.race_score }}</div>
+          <div class="constructors-after__score">{{ row.season_total }}</div>
+        </summary>
+        <div class="driver-breakdown-wrap">
+          <table class="driver-breakdown-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Finish</th>
+                <th>Race Pts</th>
+                <th>Season Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for member in row.members %}
+                <tr{% if not member.participated %} class="drivers-championship-table__row--dns"{% endif %}>
+                  <td class="driver-breakdown-table__driver">
+                    {{ member.display_name }}{% if member.car_number %} <span class="number-badge">#{{ member.car_number }}</span>{% endif %}
+                  </td>
+                  <td>{{ "P" ~ member.race_position if member.race_position is not none else "—" }}</td>
+                  <td>
+                    {{ member.race_points if member.race_points is not none else "—" }}{% if member.is_averaged %} <span class="number-badge">(avg)</span>{% endif %}
+                  </td>
+                  <td>{{ member.season_points }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    {% endfor %}
   </div>
 {% endmacro %}
 

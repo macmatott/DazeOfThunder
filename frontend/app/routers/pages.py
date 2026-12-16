@@ -31,9 +31,11 @@ from app.services.standings import (
     STANDINGS_TABS,
     TAB_EMPTY_COPY,
     get_constructor_standings,
+    get_constructor_standings_through_round,
     get_participant_career_sim_stats,
     get_participant_sim_stats,
     get_sim_only_standings,
+    get_sim_standings_through_round,
     get_standings_rows,
     get_team_career_sim_stats,
     get_team_sim_stats,
@@ -257,8 +259,13 @@ def ft_result_detail(request: Request, season: int, round_number: int):
     gp_races = [r for r in timeline if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
 
     race_summary = None
+    standings_through_round = None
+    constructor_standings_through_round = None
     if race["sim_session_detail"] and race["sim_session_detail"]["results"]:
         race_summary = compute_race_summary(race["sim_session_detail"])
+        season_id = get_season_id(str(selected_season))
+        standings_through_round = get_sim_standings_through_round(season_id, round_number)
+        constructor_standings_through_round = get_constructor_standings_through_round(season_id, round_number)
 
     return templates.TemplateResponse(
         request,
@@ -269,6 +276,9 @@ def ft_result_detail(request: Request, season: int, round_number: int):
             "selected_season": selected_season,
             "gp_races": gp_races,
             "race_summary": race_summary,
+            "standings_through_round": standings_through_round,
+            "constructor_standings_through_round": constructor_standings_through_round,
+            "total_rounds": len(timeline),
         },
     )
 

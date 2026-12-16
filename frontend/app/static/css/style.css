@@ -28,7 +28,7 @@
   --color-silver: #c1c7d6;
   --color-bronze: #d1874a;
 
-  --font-display: "Space Grotesk", "Arial Narrow", sans-serif;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --font-data: "IBM Plex Mono", "Courier New", monospace;
 
   --space-1: 0.25rem;
@@ -41,6 +41,12 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* So the results page's jump-to-section nav scrolls smoothly rather
+   than snapping straight there. */
+html {
+  scroll-behavior: smooth;
 }
 
 /* Any element also styled with `display` needs this to keep [hidden]
@@ -1320,7 +1326,7 @@ main.main--xwide {
 }
 
 .round-jump {
-  font-family: var(--font-data);
+  font-family: var(--font-display);
   font-size: 0.95rem;
   color: var(--color-text);
   background: var(--color-surface-raised);
@@ -1746,6 +1752,96 @@ main.main--xwide {
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
+}
+
+/* The results detail page centers one combined toolbar: Season/Grand
+   Prix pickers + the jump-to-section nav, both inside a single bordered
+   box so they read as one control strip instead of two separate
+   floating rows. */
+.results-toolbar-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-3);
+}
+
+.results-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+
+/* .results-pickers keeps its own margin-bottom everywhere else (the
+   listing page) it's used, so it's zeroed out here instead of adding a
+   second gap inside the shared toolbar box. */
+.results-toolbar .results-pickers {
+  margin-bottom: 0;
+}
+
+.results-toolbar__divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-rule);
+}
+
+.results-jump-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.results-jump-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.results-jump-nav__link svg {
+  flex-shrink: 0;
+}
+
+.results-jump-nav__link:hover {
+  background: var(--color-surface-raised);
+}
+
+/* Each link matches the color of the box it jumps to (see the
+   .race-box-heading--* modifiers), so the nav visually previews which
+   box you'll land on. */
+.results-jump-nav__link--gold {
+  color: var(--color-gold);
+}
+
+.results-jump-nav__link--teal {
+  color: #3fc5c9;
+}
+
+.results-jump-nav__link--blue {
+  color: var(--color-accent-blue);
+}
+
+.results-jump-nav__link--bronze {
+  color: var(--color-bronze);
+}
+
+.results-jump-nav__link--silver {
+  color: var(--color-silver);
+}
+
+.results-jump-nav__link--green {
+  color: var(--color-positive);
 }
 
 /* The season and results-type <select>s each need their own <form> to
@@ -2693,6 +2789,149 @@ a.race-card:focus-visible {
   flex: 1;
 }
 
+.race-results-cell--full {
+  grid-column: 1 / -1;
+}
+
+.championship-after__meta {
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--color-text-dim);
+  font-size: 0.85rem;
+}
+
+/* A registered driver who wasn't part of the grid for this specific
+   round (see get_sim_standings_through_round's "participated" flag) —
+   still shown and ranked so their absence is visible, just dimmed down
+   rather than reading as an active, scored result. */
+.drivers-championship-table__row--dns {
+  opacity: 0.45;
+}
+
+/* Constructors' Championship After This Round — each team is a
+   .tower-row-toggle <details> (same expand idiom as the Standings
+   page), but with its own 4-column grid (Pos / Team / Race Score /
+   Season Total) instead of .tower__row's 3-column layout. */
+.constructors-after__summary {
+  display: grid;
+  grid-template-columns: 3rem 1fr 7rem 7rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.constructors-after__row:last-child .constructors-after__summary {
+  border-bottom: none;
+}
+
+.constructors-after__pos {
+  font-family: var(--font-data);
+  font-size: 1.1rem;
+  color: var(--color-text-dim);
+  text-align: center;
+}
+
+.constructors-after__team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+
+.constructors-after__score {
+  font-family: var(--font-data);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.constructors-after__summary--head {
+  color: var(--color-text-dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  cursor: default;
+}
+
+.constructors-after__summary--head .constructors-after__score {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface-raised);
+  padding: 0;
+  cursor: help;
+}
+
+.status-badge--clinched {
+  color: var(--color-gold);
+  border-color: var(--color-gold);
+}
+
+.status-badge--possible {
+  color: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+}
+
+.status-badge--eliminated {
+  color: var(--color-text-dim);
+}
+
+.status-popover {
+  position: fixed;
+  z-index: 1000;
+  width: 260px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 0.85rem;
+}
+
+.status-popover__title {
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: var(--space-1);
+}
+
+.status-popover__detail {
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-2);
+}
+
+.status-popover__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--color-rule);
+  padding-top: var(--space-2);
+}
+
+.status-popover__stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.status-popover__stat span {
+  color: var(--color-text-dim);
+}
+
+.status-popover__stat strong {
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .race-results-grid {
     grid-template-columns: 1fr;
@@ -2733,6 +2972,14 @@ a.race-card:focus-visible {
 
 .race-box-heading--bronze {
   color: var(--color-bronze);
+}
+
+.race-box-heading--silver {
+  color: var(--color-silver);
+}
+
+.race-box-heading--green {
+  color: var(--color-positive);
 }
 
 .race-summary-subheader {
@@ -2824,6 +3071,15 @@ a.race-card:focus-visible {
 
 .race-stats-panel__value--heavy {
   color: var(--color-negative);
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 999;
 }
 
 .podium-row {
@@ -3672,6 +3928,30 @@ a.race-card:focus-visible {
 .draft-pick-row__logo--standings {
   width: 36px;
   height: 36px;
+  margin-right: var(--space-1);
+}
+
+/* Race results table's Team column — logo-only now (no name text), so
+   it can run a bit bigger than the compact 22px badge used elsewhere
+   in that same table (driver breakdown, etc). */
+.draft-pick-row__logo--team-cell {
+  width: 32px;
+  height: 32px;
+}
+
+/* Podium tiles — plenty of room since the name label is gone, so this
+   is the biggest of the logo-only variants. */
+.draft-pick-row__logo--podium {
+  width: 48px;
+  height: 48px;
+}
+
+/* Constructors' Championship After This Round box — bigger than the
+   Standings page's own --standings variant since the user asked for
+   this specific box's logos increased, not the Standings page's. */
+.draft-pick-row__logo--constructors-after {
+  width: 48px;
+  height: 48px;
   margin-right: var(--space-1);
 }
 

@@ -33,17 +33,17 @@ PICK_TIMER_SECONDS = 30
 # team_name (as stored on f1_drivers, from Jolpica's Constructor.name) ->
 # logo filename under app/static/img/constructors/.
 CONSTRUCTOR_LOGOS = {
-    "Alpine F1 Team": "alpine.png",
-    "Aston Martin": "aston-martin.png",
-    "Audi": "audi.png",
-    "Cadillac F1 Team": "cadillac.png",
-    "Ferrari": "ferrari.png",
-    "Haas F1 Team": "haas.png",
-    "McLaren": "mclaren.png",
-    "Mercedes": "mercedes.png",
-    "Racing Bulls": "rb.png",
-    "Red Bull Racing": "red-bull.png",
-    "Williams": "williams.png",
+    "Alpine F1 Team": "2026alpinelogo.svg",
+    "Aston Martin": "2026astonmartinlogo.svg",
+    "Audi": "2026audilogo.svg",
+    "Cadillac F1 Team": "2026cadillaclogo.svg",
+    "Ferrari": "2026ferrarilogo.svg",
+    "Haas F1 Team": "2026haaslogo.svg",
+    "McLaren": "2026mclarenlogo.svg",
+    "Mercedes": "2026mercedeslogowhite.svg",
+    "Racing Bulls": "2026racingbullslogo.svg",
+    "Red Bull Racing": "2026redbullracinglogo.svg",
+    "Williams": "2026williamslogo.svg",
 }
 
 

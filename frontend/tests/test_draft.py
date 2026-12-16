@@ -43,8 +43,8 @@ def test_validate_draft_order_rejects_empty():
 
 
 def test_logo_url_for_known_team():
-    assert logo_url_for_team("Ferrari") == "/static/img/constructors/ferrari.png"
-    assert logo_url_for_team("Alpine F1 Team") == "/static/img/constructors/alpine.png"
+    assert logo_url_for_team("Ferrari") == "/static/img/constructors/2026ferrarilogo.svg"
+    assert logo_url_for_team("Alpine F1 Team") == "/static/img/constructors/2026alpinelogo.svg"
 
 
 def test_logo_url_for_unknown_team_is_none():

@@ -112,6 +112,306 @@ def get_sim_only_standings(season_id: str | None = None) -> list[dict]:
     return _rows_from_totals(totals, participants)
 
 
+CHAMPIONSHIP_STATUS_LABELS = {
+    "clinched": "Championship clinched",
+    "possible": "Still possible",
+    "eliminated": "Eliminated",
+}
+
+CHAMPIONSHIP_STATUS_DETAILS = {
+    "clinched": "No other driver can catch up even in their own best possible case — "
+    "the championship is mathematically secured.",
+    "possible": "This driver has not been mathematically eliminated. Ties and other drivers' "
+    "results may affect the outcome.",
+    "eliminated": "This driver can no longer catch the points leader, even in this driver's own "
+    "best possible case.",
+}
+
+
+def _attach_championship_status(
+    rows: list[dict], points_and_raced: dict[str, tuple[dict[int, float], set[int]]], round_number: int
+) -> None:
+    """Attaches a mathematical-elimination status to every row of
+    get_sim_standings_through_round, in place, comparing each driver
+    only against the standings leader (rows[0], already points-sorted)
+    rather than scanning for "whichever rival is toughest" per row:
+    "eliminated" (a non-leader whose own best possible final score can't
+    reach the leader's current total), "clinched" (the leader, once no
+    one else's best possible final score can reach the leader's current
+    total either), or "possible" (neither proven yet).
+
+    The best-case projection assumes every remaining half-season round
+    (see HALF_SEASON_SIM_ROUNDS) awards MAX_POINTS_PER_ROUND — the single
+    highest points total any driver has actually scored in one round
+    this season, not each driver's own realistic pace — to whoever's
+    being projected. That's a deliberately generous ceiling (it can only
+    delay an elimination, never cause a wrong one), and it reuses
+    _best_n_total as-is by just adding those hypothetical future rounds
+    alongside the real ones, since the rule for picking which 9 of 12
+    count doesn't care whether a round's points are real or hypothetical.
+
+    A driver's own guaranteed floor is simply their current total (the
+    `points` already on each row) — the best-9-of-12 rule means a future
+    bad (or absent) result can only ever be dropped, never subtracted
+    back out, so that total can't go down from here. That's also why the
+    leader's own current total is a safe stand-in for "what everyone
+    else has to catch": it can only hold steady or grow."""
+    if not rows:
+        return
+
+    max_points_per_round = max(
+        (points for points_by_round, _ in points_and_raced.values() for points in points_by_round.values()),
+        default=0,
+    )
+    remaining_rounds = [r for r in HALF_SEASON_SIM_ROUNDS if r > round_number]
+    drops_max = len(HALF_SEASON_SIM_ROUNDS) - HALF_SEASON_BEST_N
+
+    best_possible_by_id = {}
+    drops_by_id = {}
+    for row in rows:
+        participant_id = row["participant_id"]
+        points_by_round, raced_rounds = points_and_raced[participant_id]
+        _, dropped = _best_n_total(points_by_round, raced_rounds)
+        drops_by_id[participant_id] = len(dropped)
+
+        hypothetical_points = dict(points_by_round)
+        for r in remaining_rounds:
+            hypothetical_points[r] = max_points_per_round
+        hypothetical_raced = raced_rounds | set(remaining_rounds)
+        best_possible, _ = _best_n_total(hypothetical_points, hypothetical_raced)
+        best_possible_by_id[participant_id] = best_possible
+
+    leader_id = rows[0]["participant_id"]
+    leader_points = rows[0]["points"]
+    challengers_best_possible = max(
+        (best_possible_by_id[row["participant_id"]] for row in rows if row["participant_id"] != leader_id),
+        default=0,
+    )
+
+    for row in rows:
+        participant_id = row["participant_id"]
+        if participant_id == leader_id:
+            status = "clinched" if leader_points > challengers_best_possible else "possible"
+        elif best_possible_by_id[participant_id] < leader_points:
+            status = "eliminated"
+        else:
+            status = "possible"
+
+        row["status"] = status
+        row["status_label"] = CHAMPIONSHIP_STATUS_LABELS[status]
+        row["status_detail"] = CHAMPIONSHIP_STATUS_DETAILS[status]
+        row["best_possible"] = best_possible_by_id[participant_id]
+        row["rounds_remaining"] = len(remaining_rounds)
+        row["drops_applied"] = drops_by_id[participant_id]
+        row["drops_max"] = drops_max
+
+
+def get_sim_standings_through_round(season_id: str | None, round_number: int) -> list[dict]:
+    """Drivers' Championship standings as they stood immediately after
+    one specific round — same half-season best-9-of-12 total as
+    get_sim_only_standings (see HALF_SEASON_SIM_ROUNDS/_best_n_total),
+    just recomputed using only rounds up to and including round_number
+    rather than the full season-to-date. Powers the results page's
+    "Drivers' Championship After This Round" box, so an older round's
+    page keeps showing the table as it looked at the time rather than
+    silently reflecting rounds raced since.
+
+    Every active roster participant gets a row here, even one who didn't
+    race round_number itself ("participated": False — the template greys
+    these out, same reasoning as a round's own "DNS" entries). This
+    specifically means absent from round_number, not "has no results
+    anywhere through round_number" — someone who raced an earlier round
+    but sat this one out still keeps their accumulated points/stats, just
+    dimmed, since the point is flagging who was/wasn't on this round's
+    grid, not whether they have a season history yet. this_round_points/
+    rank_change compare against the total/rank as of the round immediately
+    before round_number, same reconstruction-via-before-total reasoning as
+    _attach_round_metrics (a newly-raced round can knock a previously-
+    counted one out of the top 9, so it's not just last round's raw
+    points subtracted back out)."""
+    if not season_id:
+        return []
+    client = admin_client()
+    participants = {
+        p["id"]: p
+        for p in client.table("participants")
+        .select("id, display_name, role, car_number")
+        .eq("is_active", True)
+        .execute()
+        .data
+    }
+    breakdown, rounds = get_sim_breakdown_by_participant(season_id)
+    through_rounds = {r for r in rounds if r <= round_number}
+    if not through_rounds:
+        return []
+
+    counts: dict[str, dict] = defaultdict(
+        lambda: {"races": 0, "wins": 0, "podiums": 0, "poles": 0, "fastest_laps": 0,
+                 "finishes": [], "starts": [], "last_finish": None, "raced_this_round": False}
+    )
+    for rnd, detail in get_sim_session_details_by_round(season_id).items():
+        if rnd not in through_rounds:
+            continue
+        for r in detail["results"]:
+            participant_id = r.get("participant_id")
+            if not participant_id:
+                continue
+            c = counts[participant_id]
+            c["races"] += 1
+            if rnd == round_number:
+                c["raced_this_round"] = True
+            if r["position"] is not None:
+                c["finishes"].append(r["position"])
+                if r["position"] == 1:
+                    c["wins"] += 1
+                if r["position"] <= 3:
+                    c["podiums"] += 1
+                if rnd == round_number:
+                    c["last_finish"] = r["position"]
+            if r["start_position"] is not None:
+                c["starts"].append(r["start_position"])
+                if r["start_position"] == 1:
+                    c["poles"] += 1
+            if r["is_fastest_lap"]:
+                c["fastest_laps"] += 1
+
+    rows = []
+    points_and_raced: dict[str, tuple[dict[int, float], set[int]]] = {}
+    for participant_id, p in participants.items():
+        entry = breakdown.get(participant_id, {"points_by_round": {}, "positions_by_round": {}})
+        raced_rounds = {r for r in through_rounds if entry["positions_by_round"].get(r)}
+        points_by_round = {r: entry["points_by_round"].get(r, 0) for r in through_rounds}
+        points_and_raced[participant_id] = (points_by_round, raced_rounds)
+        total, _dropped = _best_n_total(points_by_round, raced_rounds)
+        before_total, _ = _best_n_total(points_by_round, raced_rounds, exclude_round=round_number)
+        c = counts.get(participant_id, {})
+        finishes = c.get("finishes") or []
+        starts = c.get("starts") or []
+        rows.append({
+            "participant_id": participant_id,
+            "display_name": p["display_name"],
+            "role": p["role"],
+            "car_number": p.get("car_number"),
+            "participated": c.get("raced_this_round", False),
+            "points": total,
+            "this_round_points": round(total - before_total, 1),
+            "before_total": before_total,
+            "last_finish": c.get("last_finish"),
+            "wins": c.get("wins", 0),
+            "podiums": c.get("podiums", 0),
+            "races": c.get("races", 0),
+            "poles": c.get("poles", 0),
+            "fastest_laps": c.get("fastest_laps", 0),
+            "avg_start": round(sum(starts) / len(starts), 1) if starts else None,
+            "avg_finish": round(sum(finishes) / len(finishes), 1) if finishes else None,
+        })
+
+    rows.sort(key=lambda row: row["points"], reverse=True)
+    before_rank = {
+        key: i + 1
+        for i, (key, _) in enumerate(
+            sorted(((row["participant_id"], row["before_total"]) for row in rows), key=lambda kv: kv[1], reverse=True)
+        )
+    }
+    for i, row in enumerate(rows):
+        row["position"] = i + 1
+        row["rank_change"] = before_rank[row["participant_id"]] - (i + 1)
+        del row["before_total"]
+
+    _attach_championship_status(rows, points_and_raced, round_number)
+    return rows
+
+
+def get_constructor_standings_through_round(season_id: str | None, round_number: int) -> list[dict]:
+    """Constructors' Championship standings as they stood immediately
+    after one specific round — the results page's "Constructors'
+    Championship After This Round" box, same "frozen at the time"
+    reasoning as get_sim_standings_through_round.
+
+    Two different totals per pair, both via constructor_round_points
+    (top scorer's in full, the rest averaged in — see its docstring):
+    `race_score` blends each member's raw points for round_number only
+    (the literal single-race blend, like discord_webhooks.py's recap),
+    while `season_total` blends each member's own half-season best-9
+    total as of round_number (see get_sim_standings_through_round) —
+    matching get_constructor_standings but frozen at round_number
+    instead of the full season-to-date. A member absent from
+    round_number itself is left out of the race_score blend entirely
+    (mirrors compute_constructor_round_details, not shown at 0), but
+    still contributes their own season_total since that's unaffected by
+    this one round."""
+    if not season_id:
+        return []
+    pairs = get_pairs(season_id)
+    if not pairs:
+        return []
+
+    sim_breakdown, _ = get_sim_breakdown_by_participant(season_id)
+    driver_rows_through = {
+        row["participant_id"]: row for row in get_sim_standings_through_round(season_id, round_number)
+    }
+
+    rows = []
+    for pair in pairs:
+        member_ids = [m["id"] for m in pair["members"]]
+
+        race_scorers = []
+        for pid in member_ids:
+            entry = sim_breakdown.get(pid)
+            positions = entry["positions_by_round"].get(round_number) if entry else None
+            if not positions:
+                continue
+            race_scorers.append(
+                {
+                    "participant_id": pid,
+                    "points": entry["points_by_round"].get(round_number, 0),
+                    "position": positions[0],
+                }
+            )
+        race_score = round(constructor_round_points([m["points"] for m in race_scorers]), 1)
+        top_race_scorer_id = (
+            max(race_scorers, key=lambda m: m["points"])["participant_id"] if len(race_scorers) > 1 else None
+        )
+        race_scorer_by_id = {m["participant_id"]: m for m in race_scorers}
+
+        season_total = round(
+            constructor_round_points([driver_rows_through.get(pid, {}).get("points", 0) for pid in member_ids]), 1
+        )
+
+        members = []
+        for member in pair["members"]:
+            pid = member["id"]
+            scorer = race_scorer_by_id.get(pid)
+            members.append(
+                {
+                    "display_name": member["display_name"],
+                    "car_number": member.get("car_number"),
+                    "participated": scorer is not None,
+                    "race_position": scorer["position"] if scorer else None,
+                    "race_points": scorer["points"] if scorer else None,
+                    "is_averaged": len(race_scorers) > 2 and pid != top_race_scorer_id,
+                    "season_points": driver_rows_through.get(pid, {}).get("points", 0),
+                }
+            )
+
+        rows.append(
+            {
+                "id": pair["id"],
+                "display_name": pair["name"] or pair["member_names"],
+                "logo_url": pair["logo_url"],
+                "color": pair.get("color"),
+                "race_score": race_score,
+                "season_total": season_total,
+                "members": members,
+            }
+        )
+
+    rows.sort(key=lambda row: row["season_total"], reverse=True)
+    for i, row in enumerate(rows):
+        row["position"] = i + 1
+    return rows
+
+
 def _ordinal(n: int) -> str:
     """1 -> "1st", 2 -> "2nd", 11 -> "11th", 22 -> "22nd", etc."""
     if 11 <= (n % 100) <= 13:
