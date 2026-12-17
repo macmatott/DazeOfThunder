@@ -76,7 +76,10 @@
           {{ race.race_summary.stats.total_drivers }} drivers
         </span>
       {% elif race.sim_laps %}
-        <span class="race-card__meta-item">🏁 {{ race.sim_laps }} laps</span>
+        <span class="race-card__meta-item">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4s1.5-1 4-1 4 1 6 1 4-1 4-1v9s-1.5 1-4 1-4-1-6-1-4 1-4 1"/></svg>
+          {{ race.sim_laps }} laps
+        </span>
       {% endif %}
     </div>
     {% if show_status %}

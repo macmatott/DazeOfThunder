@@ -2299,13 +2299,22 @@ a.race-card:focus-visible {
 }
 
 /* The Next Race card's own background tint (.race-card--next) makes
-   the usual dim/secondary text (round label, date/track meta, countdown
-   unit labels, RSVP label) hard to read — bump it all to full text
-   brightness here, scoped to this one card rather than changing those
-   shared classes everywhere else they're used. (RSVP buttons get their
-   own filled background below, so they don't need this.) */
-.race-card-group .race-card__round,
-.race-card-group .race-card__meta,
+   the usual dim/secondary text (round label, date/track/lap meta) hard
+   to read — bump it to full text brightness here, scoped to this one
+   card rather than changing those shared classes everywhere else
+   they're used. Applies whether or not the RSVP wrapper below is
+   present (can_rsvp is false for signed-out visitors, which drops the
+   .race-card-group wrapper but still renders this same --next card). */
+.race-card--next .race-card__round,
+.race-card--next .race-card__meta {
+  color: var(--color-text);
+}
+
+/* RSVP-wrapped Next Race card only: countdown unit labels and the RSVP
+   label itself live outside .race-card--next (siblings in
+   .race-card-group), so they need their own brightness bump. (RSVP
+   buttons get their own filled background below, so they don't need
+   this.) */
 .race-card-group .sim-countdown__unit-label,
 .race-card-group .race-rsvp__label {
   color: var(--color-text);
