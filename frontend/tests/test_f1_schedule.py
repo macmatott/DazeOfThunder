@@ -7,6 +7,7 @@ tested against the static per-season calendar table
 from datetime import date, datetime, timezone
 
 from app.services.f1_schedule import (
+    CANCELED_SIM_ROUNDS,
     IRACING_TRACK_BY_ROUND,
     SIM_CONDITIONS,
     SIM_CONDITIONS_BY_ROUND,
@@ -96,7 +97,14 @@ def test_merge_marks_past_next_and_future():
     assert by_round[3]["is_next"] is False
 
 
-def test_is_next_sim_race_decoupled_from_is_next():
+def test_is_next_sim_race_decoupled_from_is_next(monkeypatch):
+    # Rounds 1-11 of the real 2026 calendar are marked canceled in
+    # CANCELED_SIM_ROUNDS (the league started mid-season), which would
+    # make round 1 skipped as a candidate next sim race regardless of
+    # this test's timing logic — clear that out so this test only
+    # exercises the is_next/is_next_sim_race decoupling it's named for.
+    monkeypatch.setitem(CANCELED_SIM_ROUNDS, "2026", {})
+
     # Round 1's real race is early Sunday 2026-03-08 (04:00 UTC); its
     # own sim race is that same Sunday evening, 8:30 PM ET -> 2026-03-09
     # 00:30 UTC (EDT, since US DST starts that same morning). At noon

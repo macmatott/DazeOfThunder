@@ -185,6 +185,17 @@ SIM_TRACK_WATER_BY_ROUND: dict[str, dict[int, str]] = {
 # on the schedule page.
 CANCELED_SIM_ROUNDS: dict[str, dict[int, str]] = {
     "2026": {
+        1: "Canceled — league hadn't started yet",
+        2: "Canceled — league hadn't started yet",
+        3: "Canceled — league hadn't started yet",
+        4: "Canceled — league hadn't started yet",
+        5: "Canceled — league hadn't started yet",
+        6: "Canceled — league hadn't started yet",
+        7: "Canceled — league hadn't started yet",
+        8: "Canceled — league hadn't started yet",
+        9: "Canceled — league hadn't started yet",
+        10: "Canceled — league hadn't started yet",
+        11: "Canceled — league hadn't started yet",
         16: "Canceled — low participation",
     },
     "2027": {},
@@ -892,6 +903,14 @@ def compute_race_summary(detail: dict) -> dict:
     over_half_distance = sum(
         1 for r in results if half is not None and r["laps_completed"] and r["laps_completed"] >= half
     )
+    # On the lead lap, i.e. not a lap down on the leader — same count as
+    # the race leader's own laps_completed (total_laps above), distinct
+    # from over_half_distance's more lenient "didn't fall out early"
+    # read used by the results page's own Race Statistics panel.
+    on_lead_lap = (
+        sum(1 for r in results if r["laps_completed"] == total_laps) if total_laps is not None else None
+    )
+    lap_leaders = sum(1 for r in results if r["laps_led"])
     incidents = [r["incidents"] for r in results if r["incidents"] is not None]
     avg_lap_seconds = [
         s for s in (_parse_lap_time_seconds(r["average_lap_time"]) for r in results) if s is not None
@@ -899,6 +918,8 @@ def compute_race_summary(detail: dict) -> dict:
 
     stats = {
         "over_half_distance": over_half_distance,
+        "on_lead_lap": on_lead_lap,
+        "lap_leaders": lap_leaders,
         "total_drivers": len(results),
         "clean_drivers": sum(1 for inc in incidents if inc == 0),
         "avg_incidents": round(sum(incidents) / len(incidents), 1) if incidents else None,
@@ -1189,6 +1210,9 @@ def _merge_schedule_with_results(
         # CSV import exists for it.
         session_detail = sim_session_details.get(formatted["round_number"])
         formatted["sim_session_detail"] = session_detail
+        formatted["race_summary"] = (
+            compute_race_summary(session_detail) if session_detail and session_detail["results"] else None
+        )
 
         # Prefer real conditions parsed from the import itself (see
         # iracing_ingest.py's _parse_weather) over the admin-curated

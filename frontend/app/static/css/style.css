@@ -1475,7 +1475,29 @@ main.main--xwide {
   background-position: center;
 }
 
+/* Schedule hero only (not the per-track results hero): the background
+   moves to a blurred, oversized ::before instead of painting directly
+   on .ft-hero, so the blur doesn't smear .ft-hero__inner's text too —
+   the scale-up keeps blurred edges from peeking past the clip-path. */
+.ft-hero--has-bg:not(.ft-hero--results) {
+  background-image: none;
+}
+
+.ft-hero--has-bg:not(.ft-hero--results)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.88)), var(--row-bg);
+  background-size: cover;
+  background-position: center;
+  filter: blur(4px);
+  transform: scale(1.08);
+  z-index: 0;
+}
+
 .ft-hero__inner {
+  position: relative;
+  z-index: 1;
   max-width: 1300px;
   margin: 0 auto;
   padding: 72px var(--space-5) calc(var(--space-5) + 56px);
@@ -1930,25 +1952,6 @@ main.main--xwide {
   white-space: nowrap;
 }
 
-/* Top-3 sim finishers for a past round, shown right on the row instead
-   of needing to open it — the full results table (every finisher, plus
-   F1's own top 3) is still one click away via the existing row toggle. */
-.race-podium {
-  display: flex;
-  gap: var(--space-3);
-  font-size: 0.85rem;
-  color: var(--color-text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.race-podium__entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-}
-
 .race-track__image--logo-only {
   background-color: transparent;
   background-size: contain;
@@ -2047,6 +2050,17 @@ a.race-card:focus-visible {
   color: var(--color-text-dim);
 }
 
+/* A completed card's info column shares its row with the podium/stats
+   columns, leaving less width than other card states get — small
+   enough that the meta row's track name can force a second line and
+   grow the whole card. Shrinking it here (scoped to cards with a
+   podium sibling) keeps everything on one line without touching the
+   meta font size on every other card state. */
+.race-card:has(.race-card__podium) .race-card__meta {
+  font-size: 0.78rem;
+  gap: var(--space-1) var(--space-2);
+}
+
 .race-card__meta-item {
   display: inline-flex;
   align-items: center;
@@ -2056,10 +2070,8 @@ a.race-card:focus-visible {
 
 .race-card__meta-item svg {
   flex-shrink: 0;
-}
-
-.race-card__info .race-podium {
-  margin-top: var(--space-1);
+  width: 15px;
+  height: 15px;
 }
 
 .race-card__status {
@@ -2117,12 +2129,105 @@ a.race-card:focus-visible {
   margin-top: var(--space-1);
 }
 
+/* Top-3 sim finishers for a completed round, shown right on the card
+   instead of needing to open it — the full results table (every
+   finisher, plus F1's own top 3) is still one click away via the card
+   link itself. */
+.race-card__podium {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  flex: 0 1 220px;
+  min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+}
+
+/* Centered in the gap between .race-card__podium and .race-card__stats
+   (a dedicated element rather than a border on either side, so it sits
+   halfway between them instead of flush against one) — stretches with
+   the row but insets from the card's own top/bottom edges via margin. */
+.race-card__divider {
+  align-self: stretch;
+  width: 1px;
+  margin: var(--space-3) 0;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.race-card__podium-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.race-card__podium-trophy {
+  flex-shrink: 0;
+}
+
+.race-card__podium-trophy--gold {
+  color: var(--color-gold);
+}
+
+.race-card__podium-trophy--silver {
+  color: var(--color-silver);
+}
+
+.race-card__podium-trophy--bronze {
+  color: var(--color-bronze);
+}
+
+.race-card__podium-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.race-card__stats {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: var(--space-1) var(--space-5);
+  align-content: center;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+}
+
+.race-card__stat-label {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+  margin-bottom: 1px;
+}
+
+.race-card__stat-value {
+  font-family: var(--font-data);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .race-card--past {
-  background: rgba(95, 184, 122, 0.05);
+  border-color: var(--color-positive);
+  background: linear-gradient(to right, rgba(95, 184, 122, 0.32), rgba(95, 184, 122, 0) 100%);
 }
 
 .race-card--past .race-card__title {
-  color: var(--color-text-dim);
+  color: var(--color-text);
+}
+
+/* Same readability fix as .race-card--upcoming's: the stronger green
+   tint makes the usual dim/secondary text hard to read. */
+.race-card--past .race-card__round,
+.race-card--past .race-card__meta,
+.race-card--past .race-card__days-label {
+  color: var(--color-text);
 }
 
 .race-card--next {
@@ -2131,7 +2236,8 @@ a.race-card:focus-visible {
 }
 
 .race-card--canceled {
-  opacity: 0.75;
+  border-color: var(--color-negative);
+  background: linear-gradient(to right, rgba(217, 99, 74, 0.32), rgba(217, 99, 74, 0) 100%);
 }
 
 .race-card--upcoming {
@@ -4366,21 +4472,6 @@ a.race-card:focus-visible {
   margin-top: var(--space-3);
 }
 
-/* Formula Tour schedule: the toggle sits inline in a .race-card-list
-   column of its own cards, so it needs a smaller gap than the
-   page-level bottom margin used on Team Events. */
-.race-card-list .past-events-toggle {
-  margin-bottom: 0;
-}
-
-.race-card-list .past-events-toggle > summary {
-  padding: var(--space-2) 0;
-}
-
-.race-card-list .past-events-toggle .race-card {
-  margin-top: var(--space-3);
-}
-
 /* Track's bundled background photo plus a dark gradient scrim so text
    stays readable over it. The manually-uploaded event photo is a small
    corner badge instead (see .event-card__uploaded-badge) — it used to
@@ -5050,8 +5141,26 @@ button.race-rsvp-group.race-rsvp-group--active {
   }
 
   .race-card__info,
-  .race-card__countdown {
+  .race-card__countdown,
+  .race-card__podium,
+  .race-card__stats {
     padding-left: var(--space-3);
+  }
+
+  .race-card__podium,
+  .race-card__stats {
+    width: 100%;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  /* Stacked layout: the podium/stats divider needs to run horizontally
+     between them (inset from the left/right edges) instead of the
+     vertical line used in the side-by-side desktop layout. */
+  .race-card__divider {
+    align-self: auto;
+    width: auto;
+    height: 1px;
+    margin: 0 var(--space-4);
   }
 
   .race-card__countdown {

@@ -9,7 +9,6 @@ from postgrest.exceptions import APIError
 from app.services.constructor_draft import get_pairs
 from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown, get_season_id
 from app.services.f1_schedule import (
-    compute_race_summary,
     compute_season_award_tallies,
     compute_track_records,
     get_season_timeline,
@@ -357,7 +356,7 @@ def ft_result_detail(request: Request, season: int, round_number: int):
     all_time_award_tallies = None
     track_records = compute_track_records(race["track_name"])
     if race["sim_session_detail"] and race["sim_session_detail"]["results"]:
-        race_summary = compute_race_summary(race["sim_session_detail"])
+        race_summary = race["race_summary"]
         season_id = get_season_id(str(selected_season))
         standings_through_round = get_sim_standings_through_round(season_id, round_number)
         constructor_standings_through_round = get_constructor_standings_through_round(season_id, round_number)

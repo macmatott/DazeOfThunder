@@ -23,7 +23,7 @@
           <span class="ft-hero__title-rule"></span>
         </h1>
         <p class="ft-hero__meta">
-          {{ selected_season }} Season · Round {{ race.round_number }}{% if track_parts | length > 1 %} · {{ track_parts[1] }}{% endif %} · {{ race.sim_datetime.strftime("%d %b %Y") }}{% if has_results %} · {{ race_summary.stats.total_drivers }} drivers{% endif %}
+          {{ selected_season }} Season · Round {{ race.round_number }} · {{ race.race_name }} · {{ race.sim_datetime.strftime("%d %b %Y") }}{% if has_results %} · {{ race_summary.stats.total_drivers }} drivers{% endif %}
         </p>
       </div>
     </div>
