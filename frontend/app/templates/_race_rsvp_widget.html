@@ -7,19 +7,19 @@
 <div class="race-rsvp" id="race-rsvp-{{ season }}-{{ round_number }}">
   <div class="race-rsvp__label">Are you racing?</div>
   <div class="race-rsvp__actions">
-    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+    <form hx-post="/series/formula-tour/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
       <input type="hidden" name="status" value="going">
       <button type="submit" class="race-rsvp-btn race-rsvp-btn--going{% if summary.viewer_status == 'going' %} race-rsvp-btn--active{% endif %}">
         Going
       </button>
     </form>
-    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+    <form hx-post="/series/formula-tour/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
       <input type="hidden" name="status" value="unsure">
       <button type="submit" class="race-rsvp-btn race-rsvp-btn--unsure{% if summary.viewer_status == 'unsure' %} race-rsvp-btn--active{% endif %}">
         Unsure
       </button>
     </form>
-    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+    <form hx-post="/series/formula-tour/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
       <input type="hidden" name="status" value="not_going">
       <button type="submit" class="race-rsvp-btn race-rsvp-btn--not-going{% if summary.viewer_status == 'not_going' %} race-rsvp-btn--active{% endif %}">
         Not Going

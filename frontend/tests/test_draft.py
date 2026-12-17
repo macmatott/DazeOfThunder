@@ -52,7 +52,7 @@ def test_logo_url_for_unknown_team_is_none():
 
 
 def test_color_for_known_team():
-    assert color_for_team("Ferrari") == "#DC0000"
+    assert color_for_team("Ferrari") == "#E8002D"
     assert color_for_team("Red Bull Racing") == "#3671C6"
 
 
@@ -61,8 +61,8 @@ def test_color_for_unknown_team_is_none():
 
 
 def test_secondary_color_for_known_team():
-    assert secondary_color_for_team("Ferrari") == "#FFF200"
-    assert secondary_color_for_team("Red Bull Racing") == "#FFC906"
+    assert secondary_color_for_team("Ferrari") == "#5C0012"
+    assert secondary_color_for_team("Red Bull Racing") == "#142948"
     # Distinct from the primary color for every team, or the whole point
     # (telling the top scorer's bar apart from the rest) falls flat.
     from app.services.draft import CONSTRUCTOR_COLORS, CONSTRUCTOR_SECONDARY_COLORS

@@ -1,18 +1,16 @@
-{# Season + Grand Prix quick-nav, shared by the Results listing and
-   detail pages so they stay identical.
+{# Season + Grand Prix quick-nav for the result/preview detail page.
 
-   Season always goes back to the listing page (explicit action) — a
+   Season always goes back to the landing page (explicit action) — a
    round number from the old season has no guaranteed match in the new
    one, so "stay on this detail page" isn't a safe default the way it
    is for Grand Prix. Grand Prix jumps straight to that round's own
-   detail page ("All" goes back to the listing).
+   detail page ("All" goes back to the landing page).
 
    Context: seasons, selected_season, gp_races always — current_round
-   (so Grand Prix shows it selected) only on the detail page; undefined
-   there is falsy, so listing's "All" just works without it. #}
+   (so Grand Prix shows it selected) comes from the detail page. #}
 {% if seasons %}
   <div class="results-pickers">
-    <form method="get" action="/formula-tour/results" class="results-picker-form">
+    <form method="get" action="/series/formula-tour" class="results-picker-form">
       <select name="season" class="round-jump" aria-label="Season" onchange="this.form.submit()">
         {% for s in seasons %}
           <option value="{{ s }}"{% if s == selected_season %} selected{% endif %}>{{ s }}</option>
@@ -23,12 +21,12 @@
       <select
         class="round-jump"
         aria-label="Grand Prix"
-        onchange="window.location.href = this.value || '/formula-tour/results?season={{ selected_season }}'"
+        onchange="window.location.href = this.value || '/series/formula-tour?season={{ selected_season }}'"
       >
         <option value=""{% if not current_round %} selected{% endif %}>All</option>
         {% for race in gp_races %}
           {% set track_name = (race.iracing_track or race.country or race.race_name).split(" — ")[0] %}
-          <option value="/formula-tour/results/{{ selected_season }}/{{ race.round_number }}"{% if race.round_number == current_round %} selected{% endif %}>{{ track_name }}</option>
+          <option value="/series/formula-tour/results/{{ selected_season }}/{{ race.round_number }}"{% if race.round_number == current_round %} selected{% endif %}>{{ track_name }}</option>
         {% endfor %}
       </select>
     {% endif %}

@@ -158,12 +158,13 @@
      elimination indicator (see _attach_championship_status), hover/
      focus/tap for the full breakdown via status_popover.js. #}
   <div class="race-row-results__scroll">
-    <table class="session-results-table" data-paginate data-page-size="15">
+    <table class="session-results-table drivers-championship-table" data-paginate data-page-size="15">
       <thead>
         <tr>
           <th>Pos</th>
           <th>Status</th>
           <th>Driver</th>
+          <th>Team</th>
           <th>Points</th>
           <th>Last</th>
           <th>Wins</th>
@@ -181,6 +182,9 @@
             <td class="session-results-table__num">{{ row.position }} {{ rank_change_badge(row.rank_change) }}</td>
             <td>{{ championship_status_badge(row) }}</td>
             <td>{{ row.display_name }}{% if row.car_number %} #{{ row.car_number }}{% endif %}</td>
+            <td class="drivers-championship-table__team">
+              {% if row.team_logo_url %}<img src="{{ row.team_logo_url }}" alt="{{ row.team_name }}" title="{{ row.team_name }}" class="draft-pick-row__logo draft-pick-row__logo--constructors-after">{% else %}—{% endif %}
+            </td>
             <td class="session-results-table__num">
               {{ row.points }}
               {%- if row.this_round_points > 0 %} <span class="session-results-table__qual-gain">+{{ row.this_round_points }}</span>
@@ -213,6 +217,7 @@
   <div class="constructors-after">
     <div class="constructors-after__summary constructors-after__summary--head">
       <div class="constructors-after__pos">Pos</div>
+      <div class="constructors-after__status">Status</div>
       <div>Constructor</div>
       <div class="constructors-after__score">Race Score</div>
       <div class="constructors-after__score">Season Total</div>
@@ -221,6 +226,7 @@
       <details class="tower-row-toggle constructors-after__row">
         <summary class="tower-row-toggle__summary constructors-after__summary">
           <div class="constructors-after__pos">{{ row.position }}</div>
+          <div class="constructors-after__status">{{ championship_status_badge(row) }}</div>
           <div class="constructors-after__team">
             {% if row.logo_url %}<img src="{{ row.logo_url }}" alt="" class="draft-pick-row__logo draft-pick-row__logo--constructors-after">{% endif %}
             {{ row.display_name }}

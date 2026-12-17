@@ -360,7 +360,7 @@ def format_race_week_message(race: dict) -> str:
     parts.append(track_line)
     parts.append("🚗 Car: FIA F4")
     parts.append("")
-    parts.append("📊 Standings: https://dazeofthunder.com/formula-tour/standings")
+    parts.append("📊 Standings: https://dazeofthunder.com/series/formula-tour#standings")
     parts.append("")
     parts.append("See you on track! 🏁")
     return "\n".join(parts)

@@ -11,7 +11,7 @@
   {% set active = summary.viewer_status == status %}
   {% set classes = "race-rsvp-group race-rsvp-group--" ~ modifier ~ (" race-rsvp-group--active" if active else "") %}
   {% if can_rsvp %}
-    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-groups-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+    <form hx-post="/series/formula-tour/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-groups-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
       <input type="hidden" name="status" value="{{ status }}">
       <input type="hidden" name="view" value="cards">
       <button type="submit" class="{{ classes }}">

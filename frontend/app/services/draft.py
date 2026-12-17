@@ -69,20 +69,22 @@ def car_image_url_for_team(team_name: str) -> str | None:
 
 
 # Real livery/brand colors — used to color a named Constructors' team's
-# bars on the standings page's Team Breakdown chart by their real F1
-# team, same keys as CONSTRUCTOR_LOGOS above.
+# bars on the standings page's Team Breakdown chart, and each team's own
+# line on the landing page's Constructors' Points by Round chart, by
+# their real F1 team. Same keys as CONSTRUCTOR_LOGOS above. Exact hex
+# values as provided for the current season, not approximated.
 CONSTRUCTOR_COLORS = {
-    "Alpine F1 Team": "#0090FF",
+    "Alpine F1 Team": "#00A1E8",
     "Aston Martin": "#229971",
-    "Audi": "#D50000",
-    "Cadillac F1 Team": "#8B2635",
-    "Ferrari": "#DC0000",
-    "Haas F1 Team": "#B6BABD",
+    "Audi": "#FF2D00",
+    "Cadillac F1 Team": "#AAAAAD",
+    "Ferrari": "#E8002D",
+    "Haas F1 Team": "#DEE1E2",
     "McLaren": "#FF8000",
-    "Mercedes": "#00D2BE",
+    "Mercedes": "#27F4D2",
     "Racing Bulls": "#6692FF",
     "Red Bull Racing": "#3671C6",
-    "Williams": "#64C4FF",
+    "Williams": "#1868DB",
 }
 
 
@@ -90,22 +92,22 @@ def color_for_team(team_name: str) -> str | None:
     return CONSTRUCTOR_COLORS.get(team_name)
 
 
-# Each team's real secondary/accent livery color — colors the Team
-# Breakdown chart's second-highest-scoring member's bar, so a team's
-# bars read as "that team" at a glance without every bar being the
-# exact same color.
+# Each team's real secondary livery shade — exact hex as provided for
+# the current season (a darker tone of the same primary, not a
+# deliberately distinct accent hue like the previous values here). Also
+# colors the Team Breakdown chart's second-highest-scoring member's bar.
 CONSTRUCTOR_SECONDARY_COLORS = {
-    "Alpine F1 Team": "#FF87BC",
-    "Aston Martin": "#CEDC00",
-    "Audi": "#C0C0C0",
-    "Cadillac F1 Team": "#C5A572",
-    "Ferrari": "#FFF200",
-    "Haas F1 Team": "#ED1C24",
-    "McLaren": "#47C7FC",
-    "Mercedes": "#C0C0C0",
-    "Racing Bulls": "#FFFFFF",
-    "Red Bull Racing": "#FFC906",
-    "Williams": "#FFFFFF",
+    "Alpine F1 Team": "#004E70",
+    "Aston Martin": "#0F4331",
+    "Audi": "#751500",
+    "Cadillac F1 Team": "#58585B",
+    "Ferrari": "#5C0012",
+    "Haas F1 Team": "#667175",
+    "McLaren": "#804000",
+    "Mercedes": "#067E6A",
+    "Racing Bulls": "#0038C2",
+    "Red Bull Racing": "#142948",
+    "Williams": "#082145",
 }
 
 

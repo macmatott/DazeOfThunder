@@ -796,6 +796,15 @@ main.main--xwide {
   margin-top: 0;
 }
 
+/* The Points by Round chart's own title — brighter than the plain
+   .section-label eyebrow style elsewhere (scoped to this one title via
+   its own class rather than changing .section-label itself, which
+   plenty of other, unrelated sections also use). */
+.standings-chart-card .chart-title {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
 /* The per-driver "best 9 of 12" chart lives inside an already-open
    dropdown, so it stays compact rather than matching the full-width
    season-level charts above. */
@@ -839,6 +848,239 @@ main.main--xwide {
 .chart-canvas-wrap canvas {
   width: 100% !important;
   height: 100% !important;
+}
+
+/* Custom HTML legend for the Points by Round chart
+   (championship_points_chart.js builds the <li> items and wires the
+   buttons) — replaces Chart.js's own canvas-rendered legend so it can
+   stay on one horizontally-scrollable line instead of wrapping onto
+   several, and sit next to the Top 10/All filter toggle. */
+.chart-legend-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.chart-legend-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chart-legend-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.chart-legend-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  white-space: nowrap;
+}
+
+/* Constructors' chart legend only (see ft_landing.html's
+   _championship_widget macro's large_legend flag) — centered and
+   bigger, since a handful of teams comfortably fits without needing the
+   compact, left-aligned, scrollable treatment the much longer Drivers'
+   legend needs. */
+.chart-legend-list--lg {
+  justify-content: center;
+  gap: var(--space-5);
+}
+
+.chart-legend-list--lg .chart-legend-item {
+  font-size: 0.95rem;
+}
+
+.chart-legend-list--lg .chart-legend-item__logo {
+  width: 32px;
+  height: 32px;
+}
+
+.chart-legend-list--lg .chart-legend-item__swatch {
+  width: 13px;
+  height: 13px;
+}
+
+.chart-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.chart-legend-item:hover {
+  color: var(--color-accent);
+}
+
+.chart-legend-item--hidden {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.chart-legend-item__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Constructors' chart legend uses each team's logo instead of a plain
+   color swatch (see championship_points_chart.js's renderItems) —
+   drivers' series have no logo_url, so they keep the swatch above. */
+.chart-legend-item__logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.chart-legend-scroll-btn {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chart-legend-scroll-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.chart-legend-scroll-btn[hidden] {
+  display: none;
+}
+
+.chart-legend-filter {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.chart-legend-filter-btn {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface-raised);
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.chart-legend-filter-btn:hover {
+  color: var(--color-text);
+}
+
+.chart-legend-filter-btn--active {
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+/* Points/Start/Finish/Incidents metric toggle — sits immediately to the
+   left of the Top 10/All driver filter (that group keeps the
+   margin-left: auto that pulls both of them to the right edge of the
+   legend bar together). One shared pill outline, like the All/Top 10
+   pair, but each segment keeps its own metric color so the active one
+   reads at a glance. */
+.chart-metric-filter {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.chart-metric-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.chart-metric-btn svg {
+  flex-shrink: 0;
+}
+
+/* Each segment keeps its own metric color even when inactive (dimmed
+   via opacity, not a flat gray) so the group reads at a glance without
+   needing to select anything first — the active segment below just
+   brightens to full color and picks up a matching background tint. */
+.chart-metric-btn--points {
+  color: rgba(232, 220, 59, 0.55);
+}
+
+.chart-metric-btn--start {
+  color: rgba(232, 152, 90, 0.55);
+}
+
+.chart-metric-btn--finish {
+  color: rgba(95, 184, 122, 0.55);
+}
+
+.chart-metric-btn--incidents {
+  color: rgba(217, 99, 74, 0.55);
+}
+
+.chart-metric-btn--points:hover {
+  color: #e8dc3b;
+}
+
+.chart-metric-btn--start:hover {
+  color: #e8985a;
+}
+
+.chart-metric-btn--finish:hover {
+  color: #5fb87a;
+}
+
+.chart-metric-btn--incidents:hover {
+  color: #d9634a;
+}
+
+.chart-metric-btn--points.chart-metric-btn--active {
+  color: #e8dc3b;
+  background: rgba(232, 220, 59, 0.16);
+}
+
+.chart-metric-btn--start.chart-metric-btn--active {
+  color: #e8985a;
+  background: rgba(232, 152, 90, 0.16);
+}
+
+.chart-metric-btn--finish.chart-metric-btn--active {
+  color: #5fb87a;
+  background: rgba(95, 184, 122, 0.16);
+}
+
+.chart-metric-btn--incidents.chart-metric-btn--active {
+  color: #d9634a;
+  background: rgba(217, 99, 74, 0.16);
 }
 
 .page-cta {
@@ -1194,9 +1436,9 @@ main.main--xwide {
 }
 
 .driver-breakdown-table th {
-  color: var(--color-text-dim);
+  color: var(--color-text);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
@@ -3008,16 +3250,236 @@ a.race-card:focus-visible {
 
 .championship-after__meta {
   padding: var(--space-3) var(--space-4) 0;
-  color: var(--color-text-dim);
+  color: var(--color-text);
   font-size: 0.85rem;
+}
+
+/* Landing page's "Change Round" picker (see ft_landing.html's
+   _championship_widget macro + championship_round_picker.js) — pushed
+   to the end of .race-box-heading's flex row via margin-left: auto so
+   the shared heading rule itself doesn't need to change. */
+.championship-widget__toggle {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.championship-widget__toggle:hover {
+  color: var(--color-accent);
+  border-color: var(--color-text-dim);
+}
+
+.championship-widget__toggle-chevron {
+  transition: transform 0.15s ease;
+}
+
+.championship-widget__toggle--open .championship-widget__toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.championship-widget__timeline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.championship-widget__track {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  flex: 1;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  /* Enough room above/below the dots for the active dot's box-shadow
+     ring to render into — box-shadow doesn't add to layout size, so
+     without this padding the ring gets clipped at this scrolling
+     element's own edge (overflow-x: auto forces the y-axis to clip the
+     same way, even though nothing here scrolls vertically). */
+  padding: 6px 0 8px;
+}
+
+.championship-widget__node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 1 0 auto;
+  min-width: 2.25rem;
+  padding: 0 var(--space-1);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The connecting line between consecutive dots only — a ::after per
+   node (except the last) spanning from this node's own horizontal
+   center to the next one's, rather than one line spanning the whole
+   track's edge-to-edge width, which left a stray segment hanging past
+   the first/last dot (dots sit at each node's center, not at the
+   track's own left/right edge). top matches the dots' vertical center:
+   label height + gap + half the dot's own height. */
+.championship-widget__node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  width: 100%;
+  height: 1px;
+  background: var(--championship-accent, var(--color-rule));
+  opacity: 0.45;
+  z-index: 0;
+}
+
+.championship-widget__node-label {
+  font-family: var(--font-data);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text);
+}
+
+.championship-widget__node-dot {
+  /* Positioned with its own stacking order so it paints above the
+     connecting line (an absolutely-positioned ::after — see above):
+     without this, the line (a positioned z-index:0 layer) would paint
+     over this dot (plain in-flow inline content), poking into it
+     instead of stopping behind it. */
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--color-text-dim);
+  background: var(--color-surface);
+  box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.championship-widget__node:hover .championship-widget__node-label {
+  color: var(--color-text);
+}
+
+.championship-widget__node:hover .championship-widget__node-dot {
+  border-color: var(--color-text);
+}
+
+.championship-widget__node--active .championship-widget__node-label {
+  color: var(--championship-accent);
+  font-weight: 700;
+}
+
+.championship-widget__node--active .championship-widget__node-dot {
+  border-color: var(--championship-accent);
+  background: var(--championship-accent);
+  box-shadow: 0 0 0 4px var(--championship-accent-ring, transparent);
+  transform: scale(1.15);
+}
+
+.championship-widget__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.championship-widget__play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.championship-widget__play:hover,
+.championship-widget__play--active {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.championship-widget__latest {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.championship-widget__latest:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+@media (max-width: 700px) {
+  .championship-widget__timeline {
+    flex-wrap: wrap;
+  }
 }
 
 /* A registered driver who wasn't part of the grid for this specific
    round (see get_sim_standings_through_round's "participated" flag) —
    still shown and ranked so their absence is visible, just dimmed down
-   rather than reading as an active, scored result. */
+   rather than reading as an active, scored result. Opacity (not a
+   separate dim color) is what dims it, so it stays dimmed relative to
+   the brighter header below regardless of that row's own text color. */
 .drivers-championship-table__row--dns {
   opacity: 0.45;
+}
+
+/* Brighter column headers than the plain .session-results-table th
+   default (also used, unchanged, by the Race/Qualifying Results
+   tables) — scoped to this table specifically via its own class rather
+   than changing that shared rule. Doubled up with .session-results-table
+   itself (not just .drivers-championship-table th alone) so this wins
+   on specificity regardless of the two rules' order in the file. */
+.session-results-table.drivers-championship-table th {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.drivers-championship-table__team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+/* Smaller than the 48px .draft-pick-row__logo--constructors-after default
+   (shared with the Constructors' table, which keeps it full-size) — this
+   column is logo-only, so it doesn't need the full size. */
+.drivers-championship-table__team .draft-pick-row__logo--constructors-after {
+  width: 26px;
+  height: 26px;
+  margin-right: 0;
 }
 
 /* Constructors' Championship After This Round — each team is a
@@ -3026,7 +3488,7 @@ a.race-card:focus-visible {
    Season Total) instead of .tower__row's 3-column layout. */
 .constructors-after__summary {
   display: grid;
-  grid-template-columns: 3rem 1fr 7rem 7rem;
+  grid-template-columns: 3rem 3rem 1fr 7rem 7rem;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
@@ -3044,6 +3506,12 @@ a.race-card:focus-visible {
   text-align: center;
 }
 
+.constructors-after__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .constructors-after__team {
   display: flex;
   align-items: center;
@@ -3059,16 +3527,18 @@ a.race-card:focus-visible {
 }
 
 .constructors-after__summary--head {
-  color: var(--color-text-dim);
+  color: var(--color-text);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   cursor: default;
 }
 
-.constructors-after__summary--head .constructors-after__score {
+.constructors-after__summary--head .constructors-after__score,
+.constructors-after__summary--head .constructors-after__pos {
   font-family: inherit;
   font-size: inherit;
+  color: inherit;
 }
 
 .status-badge {

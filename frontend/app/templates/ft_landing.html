@@ -1,7 +1,111 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stat_card_countdown, race_row_team_cell %}
-{% block title %}Schedule — Daze of Thunder{% endblock %}
+{% from "_macros.html" import stat_card_countdown, race_row_team_cell, drivers_championship_table, constructors_championship_table %}
+{% block title %}Formula Tour — Daze of Thunder{% endblock %}
 {% block main_class %}main--wide{% endblock %}
+
+{% macro _championship_widget(kind, color, accent, accent_ring, heading_icon, heading_text, completed_rounds, latest_round, timeline, race_by_round, total_rounds, table_macro, points_chart=none, show_chart_filters=true, large_legend=false) %}
+  {# Every completed round's table is rendered server-side right here
+     (one <div class="championship-widget__snapshot"> per round, all but
+     the latest starting hidden) — "Change Round" just reveals a round
+     picker that shows/hides between them client-side (see
+     championship_round_picker.js), no per-click round trip. The
+     timeline's line/active-dot color is set via inline custom
+     properties so it matches this box's own heading color (silver for
+     Drivers, green for Constructors) without a separate CSS rule per
+     kind. #}
+  <div class="race-results-cell race-results-cell--full championship-widget" id="{{ kind }}-championship" data-latest-round="{{ latest_round }}" style="--championship-accent: {{ accent }}; --championship-accent-ring: {{ accent_ring }};">
+    <h2 class="race-box-heading race-box-heading--{{ color }}">
+      {{ heading_icon | safe }}
+      {{ heading_text }}
+      <button type="button" class="championship-widget__toggle" aria-expanded="false" aria-controls="{{ kind }}-championship-timeline">
+        <span class="championship-widget__toggle-label">Change Round</span>
+        <svg class="championship-widget__toggle-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </h2>
+
+    <div class="championship-widget__timeline" id="{{ kind }}-championship-timeline" hidden>
+      <div class="championship-widget__track">
+        {% for rn in completed_rounds %}
+          <button type="button" class="championship-widget__node{% if rn == latest_round %} championship-widget__node--active{% endif %}" data-round="{{ rn }}">
+            <span class="championship-widget__node-label">R{{ rn }}</span>
+            <span class="championship-widget__node-dot" aria-hidden="true"></span>
+          </button>
+        {% endfor %}
+      </div>
+      <div class="championship-widget__controls">
+        <button type="button" class="championship-widget__play" aria-label="Play through rounds" aria-pressed="false">
+          <svg class="championship-widget__play-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="championship-widget__pause-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+        <button type="button" class="championship-widget__latest">Latest</button>
+      </div>
+    </div>
+
+    <div class="tower">
+      {% for rn in completed_rounds %}
+        {% set track_parts = (race_by_round[rn].iracing_track or "TBD").split(" — ") %}
+        <div class="championship-widget__snapshot"{% if rn != latest_round %} hidden{% endif %} data-round="{{ rn }}">
+          <div class="championship-after__meta">
+            Round {{ rn }} of {{ total_rounds }} · {{ race_by_round[rn].race_name }} · {{ track_parts[0] }} · {{ race_by_round[rn].sim_datetime.strftime("%d %b %Y") }}
+          </div>
+          {{ table_macro(timeline[rn]) }}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if points_chart %}
+      <div class="standings-chart-card">
+        <p class="section-label chart-title" id="{{ kind }}-points-chart-title">Points by Round</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="{{ kind }}-points-chart"></canvas>
+        </div>
+        {# Legend is built client-side by championship_points_chart.js
+           (not Chart.js's own canvas legend) so it can stay on one
+           scrollable line instead of wrapping — the scroll buttons only
+           appear in JS once the row actually overflows. The metric
+           group (Points/Start/Finish/Incidents) and the Top 10/All
+           driver filter only apply to the Drivers' chart, which has
+           more than one metric and more drivers than reliably fit on
+           one line; the Constructors' chart only ever has one series
+           (season-total points) and a handful of teams, so neither is
+           needed there — championship_points_chart.js already no-ops
+           cleanly when these buttons aren't present. #}
+        <div class="chart-legend-bar" id="{{ kind }}-points-chart-legend-bar">
+          <button type="button" class="chart-legend-scroll-btn chart-legend-scroll-btn--left" aria-label="Scroll legend left" hidden>&lsaquo;</button>
+          <div class="chart-legend-scroll">
+            <ul class="chart-legend-list{{ ' chart-legend-list--lg' if large_legend }}"></ul>
+          </div>
+          <button type="button" class="chart-legend-scroll-btn chart-legend-scroll-btn--right" aria-label="Scroll legend right" hidden>&rsaquo;</button>
+          {% if show_chart_filters %}
+            <div class="chart-metric-filter" role="group" aria-label="Chart metric">
+              <button type="button" class="chart-metric-btn chart-metric-btn--points chart-metric-btn--active" data-metric="points">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7-5.4-4.7 7.1-.6L12 2.5z"/></svg>
+                Points
+              </button>
+              <button type="button" class="chart-metric-btn chart-metric-btn--start" data-metric="start">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 21V4" stroke-linecap="round"/><path d="M5 4h13l-3 3.5L18 11H5" stroke-linejoin="round"/></svg>
+                Start
+              </button>
+              <button type="button" class="chart-metric-btn chart-metric-btn--finish" data-metric="finish">
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 21V3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/><rect x="5" y="4" width="4" height="4" fill="currentColor"/><rect x="13" y="4" width="4" height="4" fill="currentColor"/><rect x="9" y="8" width="4" height="4" fill="currentColor"/><rect x="5" y="12" width="4" height="4" fill="currentColor"/><rect x="13" y="12" width="4" height="4" fill="currentColor"/></svg>
+                Finish
+              </button>
+              <button type="button" class="chart-metric-btn chart-metric-btn--incidents" data-metric="incidents">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" stroke-linejoin="round"/><path d="M12 10v4" stroke-linecap="round"/><path d="M12 17h.01" stroke-linecap="round"/></svg>
+                Incidents
+              </button>
+            </div>
+            <div class="chart-legend-filter" role="group" aria-label="Driver filter">
+              <button type="button" class="chart-legend-filter-btn" data-filter="all">All</button>
+              <button type="button" class="chart-legend-filter-btn chart-legend-filter-btn--active" data-filter="top10">Top 10</button>
+            </div>
+          {% endif %}
+        </div>
+        <script type="application/json" id="{{ kind }}-points-chart-data">{{ {"rounds": completed_rounds, "series": points_chart} | tojson }}</script>
+      </div>
+    {% endif %}
+  </div>
+{% endmacro %}
 
 {% macro _race_card_podium(podium_drivers) %}
   {% set trophy_colors = ["gold", "silver", "bronze"] %}
@@ -123,7 +227,7 @@
   {% set effective_bg = (race.track_background_sharp_url if not race.is_sim_past else none) or race.track_background_url %}
   {% set is_upcoming = not race.is_sim_past and not race.is_next_sim_race and not race.sim_race_canceled_reason %}
   {% set row_classes = "race-card" ~ (" race-card--past" if race.is_sim_past else "") ~ (" race-card--next" if race.is_next_sim_race else "") ~ (" race-card--canceled" if race.sim_race_canceled_reason else "") ~ (" race-card--upcoming" if is_upcoming else "") %}
-  {# Every round links to its own page under /formula-tour/results —
+  {# Every round links to its own page under /series/formula-tour/results —
      the full per-driver breakdown once results exist, or a track-
      preview (map + race info) beforehand. See ft_result_detail's
      preview branch in pages.py. #}
@@ -133,7 +237,7 @@
        bottom-right corner rather than added below it — keeps the card
        at its original height (see .race-card-group in style.css). #}
     <div class="race-card-group" id="round-{{ race.round_number }}">
-      <a class="{{ row_classes }}" href="/formula-tour/results/{{ season }}/{{ race.round_number }}">
+      <a class="{{ row_classes }}" href="/series/formula-tour/results/{{ season }}/{{ race.round_number }}">
         {{ _race_card_inner(race, effective_bg) }}
       </a>
       <div class="race-card__rsvp-row">
@@ -143,7 +247,7 @@
       </div>
     </div>
   {% else %}
-    <a class="{{ row_classes }}" id="round-{{ race.round_number }}" href="/formula-tour/results/{{ season }}/{{ race.round_number }}">
+    <a class="{{ row_classes }}" id="round-{{ race.round_number }}" href="/series/formula-tour/results/{{ season }}/{{ race.round_number }}">
       {{ _race_card_inner(race, effective_bg) }}
     </a>
   {% endif %}
@@ -268,17 +372,54 @@
    </div>
   </div>
 
-  {% if seasons %}
-    <form method="get" class="schedule-season-picker">
-      <select name="season" class="round-jump" aria-label="Season" onchange="this.form.submit()">
-        {% for s in seasons %}
-          <option value="{{ s }}"{% if s == season %} selected{% endif %}>{{ s }}</option>
-        {% endfor %}
-      </select>
-    </form>
+  <div class="results-toolbar-row">
+   <div class="results-toolbar">
+    {% if seasons %}
+      <form method="get" class="results-picker-form">
+        <select name="season" class="round-jump" aria-label="Season" onchange="this.form.submit()">
+          {% for s in seasons %}
+            <option value="{{ s }}"{% if s == season %} selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <span class="results-toolbar__divider" aria-hidden="true"></span>
+    {% endif %}
+    <nav class="results-jump-nav" aria-label="Jump to section">
+      {% if completed_rounds %}
+        <a href="#drivers-championship" class="results-jump-nav__link results-jump-nav__link--silver">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5"/></svg>
+          Drivers' Standings
+        </a>
+      {% endif %}
+      {% if constructors_timeline %}
+        <a href="#constructors-championship" class="results-jump-nav__link results-jump-nav__link--green">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21v-7l4-3 4 3v7"/></svg>
+          Constructors' Standings
+        </a>
+      {% endif %}
+      <a href="#schedule" class="results-jump-nav__link results-jump-nav__link--gold">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        Schedule
+      </a>
+    </nav>
+   </div>
+  </div>
+
+  {% if completed_rounds or constructors_timeline %}
+    <div class="race-results-grid">
+      {% if completed_rounds %}
+        {% set drivers_icon %}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5"/></svg>{% endset %}
+        {{ _championship_widget("drivers", "silver", "var(--color-silver)", "rgba(193, 199, 214, 0.35)", drivers_icon, "Drivers' Championship", completed_rounds, latest_round, drivers_timeline, race_by_round, total_rounds, drivers_championship_table, drivers_points_chart) }}
+      {% endif %}
+
+      {% if constructors_timeline %}
+        {% set constructors_icon %}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21v-7l4-3 4 3v7"/></svg>{% endset %}
+        {{ _championship_widget("constructors", "green", "var(--color-positive)", "rgba(95, 184, 122, 0.35)", constructors_icon, "Constructors' Championship", completed_rounds, latest_round, constructors_timeline, race_by_round, total_rounds, constructors_championship_table, constructors_points_chart, false, true) }}
+      {% endif %}
+    </div>
   {% endif %}
 
-  <div class="race-card-list">
+  <div class="race-card-list" id="schedule">
     {% if races %}
       {# Most-recently-completed round first, so later-season results
          are visible right away instead of needing a scroll past every
@@ -301,4 +442,9 @@
 {% block scripts %}
   <script src="/static/js/countdown_widgets.js"></script>
   <script src="/static/js/schedule.js"></script>
+  <script src="/static/js/table_pagination.js"></script>
+  <script src="/static/js/status_popover.js"></script>
+  <script src="/static/js/championship_round_picker.js"></script>
+  <script src="https://unpkg.com/chart.js@4.4.4/dist/chart.umd.js"></script>
+  <script src="/static/js/championship_points_chart.js"></script>
 {% endblock %}

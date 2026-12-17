@@ -127,6 +127,17 @@ CHAMPIONSHIP_STATUS_DETAILS = {
     "best possible case.",
 }
 
+# Same three labels/states as the Drivers' table, just worded for a team
+# rather than an individual driver — see _attach_constructor_championship_status.
+CHAMPIONSHIP_STATUS_DETAILS_CONSTRUCTORS = {
+    "clinched": "No other team can catch up even in their own best possible case — "
+    "the championship is mathematically secured.",
+    "possible": "This team has not been mathematically eliminated. Ties and other teams' "
+    "results may affect the outcome.",
+    "eliminated": "This team can no longer catch the points leader, even in this team's own "
+    "best possible case.",
+}
+
 
 def _attach_championship_status(
     rows: list[dict], points_and_raced: dict[str, tuple[dict[int, float], set[int]]], round_number: int
@@ -206,41 +217,50 @@ def _attach_championship_status(
         row["drops_max"] = drops_max
 
 
-def get_sim_standings_through_round(season_id: str | None, round_number: int) -> list[dict]:
-    """Drivers' Championship standings as they stood immediately after
-    one specific round — same half-season best-9-of-12 total as
-    get_sim_only_standings (see HALF_SEASON_SIM_ROUNDS/_best_n_total),
-    just recomputed using only rounds up to and including round_number
-    rather than the full season-to-date. Powers the results page's
-    "Drivers' Championship After This Round" box, so an older round's
-    page keeps showing the table as it looked at the time rather than
-    silently reflecting rounds raced since.
+def _attach_constructor_championship_status(rows: list[dict]) -> None:
+    """Same mathematical-elimination idea as _attach_championship_status,
+    just applied to each team's season_total instead of a driver's
+    points. Each row's `best_possible` (already computed in
+    _constructor_standings_for_round, by running every member's own
+    best_possible driver total through the same blend used for
+    season_total itself) is this team's ceiling, for the same reason a
+    driver's own best_possible is one: the underlying best-9-of-12 rule
+    means season_total can only hold steady or grow from here, never
+    fall, so a team's current season_total is a safe floor for everyone
+    else to have to catch. Assumes rows is already sorted by
+    season_total descending (the caller sorts right before this runs)."""
+    if not rows:
+        return
 
-    Every active roster participant gets a row here, even one who didn't
-    race round_number itself ("participated": False — the template greys
-    these out, same reasoning as a round's own "DNS" entries). This
-    specifically means absent from round_number, not "has no results
-    anywhere through round_number" — someone who raced an earlier round
-    but sat this one out still keeps their accumulated points/stats, just
-    dimmed, since the point is flagging who was/wasn't on this round's
-    grid, not whether they have a season history yet. this_round_points/
-    rank_change compare against the total/rank as of the round immediately
-    before round_number, same reconstruction-via-before-total reasoning as
-    _attach_round_metrics (a newly-raced round can knock a previously-
-    counted one out of the top 9, so it's not just last round's raw
-    points subtracted back out)."""
-    if not season_id:
-        return []
-    client = admin_client()
-    participants = {
-        p["id"]: p
-        for p in client.table("participants")
-        .select("id, display_name, role, car_number")
-        .eq("is_active", True)
-        .execute()
-        .data
-    }
-    breakdown, rounds = get_sim_breakdown_by_participant(season_id)
+    leader = rows[0]
+    leader_points = leader["season_total"]
+    challengers_best_possible = max((row["best_possible"] for row in rows[1:]), default=0)
+
+    for row in rows:
+        if row is leader:
+            status = "clinched" if leader_points > challengers_best_possible else "possible"
+        elif row["best_possible"] < leader_points:
+            status = "eliminated"
+        else:
+            status = "possible"
+
+        row["status"] = status
+        row["status_label"] = CHAMPIONSHIP_STATUS_LABELS[status]
+        row["status_detail"] = CHAMPIONSHIP_STATUS_DETAILS_CONSTRUCTORS[status]
+
+
+def _sim_standings_for_round(
+    round_number: int,
+    participants: dict[str, dict],
+    breakdown: dict[str, dict],
+    rounds: list[int],
+    session_details_by_round: dict[int, dict],
+    team_by_participant: dict[str, dict],
+) -> list[dict]:
+    """The actual per-round computation behind get_sim_standings_through_round,
+    factored out so get_sim_standings_timeline can reuse one fetch of
+    participants/breakdown/session_details across every round it's asked
+    for instead of re-fetching the same data once per round."""
     through_rounds = {r for r in rounds if r <= round_number}
     if not through_rounds:
         return []
@@ -249,7 +269,7 @@ def get_sim_standings_through_round(season_id: str | None, round_number: int) ->
         lambda: {"races": 0, "wins": 0, "podiums": 0, "poles": 0, "fastest_laps": 0,
                  "finishes": [], "starts": [], "last_finish": None, "raced_this_round": False}
     )
-    for rnd, detail in get_sim_session_details_by_round(season_id).items():
+    for rnd, detail in session_details_by_round.items():
         if rnd not in through_rounds:
             continue
         for r in detail["results"]:
@@ -287,11 +307,14 @@ def get_sim_standings_through_round(season_id: str | None, round_number: int) ->
         c = counts.get(participant_id, {})
         finishes = c.get("finishes") or []
         starts = c.get("starts") or []
+        team = team_by_participant.get(participant_id)
         rows.append({
             "participant_id": participant_id,
             "display_name": p["display_name"],
             "role": p["role"],
             "car_number": p.get("car_number"),
+            "team_name": team["name"] if team else None,
+            "team_logo_url": team["logo_url"] if team else None,
             "participated": c.get("raced_this_round", False),
             "points": total,
             "this_round_points": round(total - before_total, 1),
@@ -319,6 +342,176 @@ def get_sim_standings_through_round(season_id: str | None, round_number: int) ->
         del row["before_total"]
 
     _attach_championship_status(rows, points_and_raced, round_number)
+    return rows
+
+
+def _fetch_sim_standings_inputs(
+    season_id: str | None,
+) -> tuple[dict[str, dict], dict[str, dict], list[int], dict[int, dict], dict[str, dict]] | None:
+    """The data _sim_standings_for_round needs, fetched once regardless
+    of how many rounds it'll be asked to compute — None if there's
+    nothing to compute (no season)."""
+    if not season_id:
+        return None
+    client = admin_client()
+    participants = {
+        p["id"]: p
+        for p in client.table("participants")
+        .select("id, display_name, role, car_number")
+        .eq("is_active", True)
+        .execute()
+        .data
+    }
+    breakdown, rounds = get_sim_breakdown_by_participant(season_id)
+    session_details_by_round = get_sim_session_details_by_round(season_id)
+    # Each driver's team, for the Drivers' table's Team column — a driver
+    # not yet paired into a constructor (get_pairs only returns formed
+    # pairs) just gets no team_name/team_logo_url, same as an inactive
+    # participant getting no row at all elsewhere in this module.
+    team_by_participant = {}
+    for pair in get_pairs(season_id):
+        team_name = pair["name"] or pair["member_names"]
+        for member in pair["members"]:
+            team_by_participant[member["id"]] = {"name": team_name, "logo_url": pair["logo_url"]}
+    return participants, breakdown, rounds, session_details_by_round, team_by_participant
+
+
+def get_sim_standings_through_round(season_id: str | None, round_number: int) -> list[dict]:
+    """Drivers' Championship standings as they stood immediately after
+    one specific round — same half-season best-9-of-12 total as
+    get_sim_only_standings (see HALF_SEASON_SIM_ROUNDS/_best_n_total),
+    just recomputed using only rounds up to and including round_number
+    rather than the full season-to-date. Powers the results page's
+    "Drivers' Championship After This Round" box, so an older round's
+    page keeps showing the table as it looked at the time rather than
+    silently reflecting rounds raced since.
+
+    Every active roster participant gets a row here, even one who didn't
+    race round_number itself ("participated": False — the template greys
+    these out, same reasoning as a round's own "DNS" entries). This
+    specifically means absent from round_number, not "has no results
+    anywhere through round_number" — someone who raced an earlier round
+    but sat this one out still keeps their accumulated points/stats, just
+    dimmed, since the point is flagging who was/wasn't on this round's
+    grid, not whether they have a season history yet. this_round_points/
+    rank_change compare against the total/rank as of the round immediately
+    before round_number, same reconstruction-via-before-total reasoning as
+    _attach_round_metrics (a newly-raced round can knock a previously-
+    counted one out of the top 9, so it's not just last round's raw
+    points subtracted back out)."""
+    inputs = _fetch_sim_standings_inputs(season_id)
+    if inputs is None:
+        return []
+    return _sim_standings_for_round(round_number, *inputs)
+
+
+def get_sim_standings_timeline(season_id: str | None, round_numbers: list[int]) -> dict[int, list[dict]]:
+    """{round_number: get_sim_standings_through_round(season_id, round_number)}
+    for every round in round_numbers — fetches participants/breakdown/
+    session-details once and reuses them for every round, rather than
+    the N redundant fetches calling get_sim_standings_through_round in a
+    loop would cost. Powers the landing page's "Change Round" picker,
+    which needs every completed round's table ready to show instantly
+    (no per-click round trip)."""
+    if not round_numbers:
+        return {}
+    inputs = _fetch_sim_standings_inputs(season_id)
+    if inputs is None:
+        return {rn: [] for rn in round_numbers}
+    return {rn: _sim_standings_for_round(rn, *inputs) for rn in round_numbers}
+
+
+def _constructor_standings_for_round(
+    round_number: int,
+    pairs: list[dict],
+    sim_breakdown: dict[str, dict],
+    driver_rows_through: dict[str, dict],
+) -> list[dict]:
+    """The actual per-round computation behind
+    get_constructor_standings_through_round, factored out so
+    get_constructor_standings_timeline can reuse one fetch of pairs/
+    sim_breakdown/driver_rows_through across every round instead of
+    re-fetching (and re-deriving driver standings) once per round."""
+    rows = []
+    for pair in pairs:
+        member_ids = [m["id"] for m in pair["members"]]
+
+        race_scorers = []
+        for pid in member_ids:
+            entry = sim_breakdown.get(pid)
+            positions = entry["positions_by_round"].get(round_number) if entry else None
+            if not positions:
+                continue
+            race_scorers.append(
+                {
+                    "participant_id": pid,
+                    "points": entry["points_by_round"].get(round_number, 0),
+                    "position": positions[0],
+                }
+            )
+        race_score = round(constructor_round_points([m["points"] for m in race_scorers]), 1)
+        top_race_scorer_id = (
+            max(race_scorers, key=lambda m: m["points"])["participant_id"] if len(race_scorers) > 1 else None
+        )
+        race_scorer_by_id = {m["participant_id"]: m for m in race_scorers}
+
+        season_total = round(
+            constructor_round_points([driver_rows_through.get(pid, {}).get("points", 0) for pid in member_ids]), 1
+        )
+        # Ceiling for the championship-status check below: each member's
+        # own best_possible final score (set by _attach_championship_status
+        # on driver_rows_through) run through the same blend used for
+        # season_total itself — i.e. "if every member hit their own best
+        # possible case, what would this team's season_total be".
+        best_possible = round(
+            constructor_round_points(
+                [driver_rows_through.get(pid, {}).get("best_possible", 0) for pid in member_ids]
+            ),
+            1,
+        )
+        drops_applied = sum(driver_rows_through.get(pid, {}).get("drops_applied", 0) for pid in member_ids)
+        drops_max = sum(driver_rows_through.get(pid, {}).get("drops_max", 0) for pid in member_ids)
+        rounds_remaining = next(
+            (driver_rows_through[pid]["rounds_remaining"] for pid in member_ids if pid in driver_rows_through),
+            0,
+        )
+
+        members = []
+        for member in pair["members"]:
+            pid = member["id"]
+            scorer = race_scorer_by_id.get(pid)
+            members.append(
+                {
+                    "display_name": member["display_name"],
+                    "car_number": member.get("car_number"),
+                    "participated": scorer is not None,
+                    "race_position": scorer["position"] if scorer else None,
+                    "race_points": scorer["points"] if scorer else None,
+                    "is_averaged": len(race_scorers) > 2 and pid != top_race_scorer_id,
+                    "season_points": driver_rows_through.get(pid, {}).get("points", 0),
+                }
+            )
+
+        rows.append(
+            {
+                "id": pair["id"],
+                "display_name": pair["name"] or pair["member_names"],
+                "logo_url": pair["logo_url"],
+                "color": pair.get("color"),
+                "race_score": race_score,
+                "season_total": season_total,
+                "best_possible": best_possible,
+                "drops_applied": drops_applied,
+                "drops_max": drops_max,
+                "rounds_remaining": rounds_remaining,
+                "members": members,
+            }
+        )
+
+    rows.sort(key=lambda row: row["season_total"], reverse=True)
+    for i, row in enumerate(rows):
+        row["position"] = i + 1
+    _attach_constructor_championship_status(rows)
     return rows
 
 
@@ -350,66 +543,30 @@ def get_constructor_standings_through_round(season_id: str | None, round_number:
     driver_rows_through = {
         row["participant_id"]: row for row in get_sim_standings_through_round(season_id, round_number)
     }
+    return _constructor_standings_for_round(round_number, pairs, sim_breakdown, driver_rows_through)
 
-    rows = []
-    for pair in pairs:
-        member_ids = [m["id"] for m in pair["members"]]
 
-        race_scorers = []
-        for pid in member_ids:
-            entry = sim_breakdown.get(pid)
-            positions = entry["positions_by_round"].get(round_number) if entry else None
-            if not positions:
-                continue
-            race_scorers.append(
-                {
-                    "participant_id": pid,
-                    "points": entry["points_by_round"].get(round_number, 0),
-                    "position": positions[0],
-                }
-            )
-        race_score = round(constructor_round_points([m["points"] for m in race_scorers]), 1)
-        top_race_scorer_id = (
-            max(race_scorers, key=lambda m: m["points"])["participant_id"] if len(race_scorers) > 1 else None
+def get_constructor_standings_timeline(season_id: str | None, round_numbers: list[int]) -> dict[int, list[dict]]:
+    """{round_number: get_constructor_standings_through_round(season_id, round_number)}
+    for every round in round_numbers — same one-fetch-reused-across-every-
+    round reasoning as get_sim_standings_timeline, built on top of it
+    rather than calling get_sim_standings_through_round in its own loop."""
+    if not round_numbers:
+        return {}
+    if not season_id:
+        return {rn: [] for rn in round_numbers}
+    pairs = get_pairs(season_id)
+    if not pairs:
+        return {rn: [] for rn in round_numbers}
+
+    sim_breakdown, _ = get_sim_breakdown_by_participant(season_id)
+    drivers_timeline = get_sim_standings_timeline(season_id, round_numbers)
+    return {
+        rn: _constructor_standings_for_round(
+            rn, pairs, sim_breakdown, {row["participant_id"]: row for row in drivers_timeline[rn]}
         )
-        race_scorer_by_id = {m["participant_id"]: m for m in race_scorers}
-
-        season_total = round(
-            constructor_round_points([driver_rows_through.get(pid, {}).get("points", 0) for pid in member_ids]), 1
-        )
-
-        members = []
-        for member in pair["members"]:
-            pid = member["id"]
-            scorer = race_scorer_by_id.get(pid)
-            members.append(
-                {
-                    "display_name": member["display_name"],
-                    "car_number": member.get("car_number"),
-                    "participated": scorer is not None,
-                    "race_position": scorer["position"] if scorer else None,
-                    "race_points": scorer["points"] if scorer else None,
-                    "is_averaged": len(race_scorers) > 2 and pid != top_race_scorer_id,
-                    "season_points": driver_rows_through.get(pid, {}).get("points", 0),
-                }
-            )
-
-        rows.append(
-            {
-                "id": pair["id"],
-                "display_name": pair["name"] or pair["member_names"],
-                "logo_url": pair["logo_url"],
-                "color": pair.get("color"),
-                "race_score": race_score,
-                "season_total": season_total,
-                "members": members,
-            }
-        )
-
-    rows.sort(key=lambda row: row["season_total"], reverse=True)
-    for i, row in enumerate(rows):
-        row["position"] = i + 1
-    return rows
+        for rn in round_numbers
+    }
 
 
 def _ordinal(n: int) -> str:

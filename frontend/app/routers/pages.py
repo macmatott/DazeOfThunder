@@ -36,15 +36,14 @@ from app.services.scoring_rules import (
     get_active_points_table,
 )
 from app.services.standings import (
-    STANDINGS_TABS,
-    TAB_EMPTY_COPY,
     get_constructor_standings,
     get_constructor_standings_through_round,
+    get_constructor_standings_timeline,
     get_participant_career_sim_stats,
     get_participant_sim_stats,
     get_sim_only_standings,
     get_sim_standings_through_round,
-    get_standings_rows,
+    get_sim_standings_timeline,
     get_team_career_sim_stats,
     get_team_sim_stats,
 )
@@ -151,8 +150,8 @@ def formula_tour_how_it_works(request: Request):
     return templates.TemplateResponse(request, "ft_how_it_works.html", {})
 
 
-@router.get("/formula-tour/schedule")
-def ft_schedule(request: Request, season: int | None = None):
+@router.get("/series/formula-tour")
+def ft_landing(request: Request, season: int | None = None):
     seasons, selected_season = _resolve_active_season(season)
     races = get_season_timeline(int(selected_season))
     next_sim_race = next((r for r in races if r["is_next_sim_race"]), None)
@@ -166,9 +165,86 @@ def ft_schedule(request: Request, season: int | None = None):
         else None
     )
 
+    # "After this round" standings (same tables/macros as the results
+    # page's championship boxes) for every completed round of whichever
+    # season is selected, so the landing page's "Change Round" picker
+    # can switch between them instantly with no per-click round trip —
+    # unlike the old standalone Standings page/tab, this also isn't
+    # locked to CURRENT_SEASON, so browsing a past season's landing page
+    # shows that season's own history rather than today's.
+    completed_rounds = sorted(
+        r["round_number"] for r in races if r["sim_session_detail"] and r["sim_session_detail"]["results"]
+    )
+    latest_round = completed_rounds[-1] if completed_rounds else None
+    race_by_round = {r["round_number"]: r for r in races}
+    standings_season_id = get_season_id(str(selected_season))
+    drivers_timeline = get_sim_standings_timeline(standings_season_id, completed_rounds)
+    constructors_timeline = get_constructor_standings_timeline(standings_season_id, completed_rounds)
+
+    # Points by Round chart (Drivers' box only) — pivots the timeline we
+    # already computed above (each round's cumulative "points" total per
+    # driver) into one running-total series per driver, plus three raw
+    # (non-cumulative) per-round series pulled straight from that round's
+    # own race results — start position, finish position, and incidents
+    # — for the chart's Points/Start/Finish/Incidents metric toggle.
+    # Ordered by final-standings position (not insertion order) so the
+    # chart's "Top 10" filter has an unambiguous meaning: the first 10
+    # entries in this list are the current top 10, regardless of which
+    # round the "Change Round" picker has selected.
+    drivers_points_chart = []
+    if latest_round is not None:
+        points_by_round_and_participant = {
+            rn: {row["participant_id"]: row["points"] for row in drivers_timeline[rn]} for rn in completed_rounds
+        }
+        results_by_round_and_participant = {
+            rn: {r["participant_id"]: r for r in race_by_round[rn]["sim_session_detail"]["results"]}
+            for rn in completed_rounds
+        }
+        for row in drivers_timeline[latest_round]:
+            pid = row["participant_id"]
+            drivers_points_chart.append(
+                {
+                    "display_name": row["display_name"],
+                    "car_number": row.get("car_number"),
+                    "points": [points_by_round_and_participant[rn][pid] for rn in completed_rounds],
+                    "start": [
+                        results_by_round_and_participant[rn].get(pid, {}).get("start_position")
+                        for rn in completed_rounds
+                    ],
+                    "finish": [
+                        results_by_round_and_participant[rn].get(pid, {}).get("position")
+                        for rn in completed_rounds
+                    ],
+                    "incidents": [
+                        results_by_round_and_participant[rn].get(pid, {}).get("incidents")
+                        for rn in completed_rounds
+                    ],
+                }
+            )
+
+    # Points by Round chart (Constructors' box) — same cumulative-total
+    # idea as the Drivers' chart above, just one series (season_total)
+    # and no metric/driver-filter toggle, since there's nothing else to
+    # switch between and only a handful of teams.
+    constructors_points_chart = []
+    if latest_round is not None:
+        season_total_by_round_and_team = {
+            rn: {row["id"]: row["season_total"] for row in constructors_timeline[rn]} for rn in completed_rounds
+        }
+        for row in constructors_timeline[latest_round]:
+            team_id = row["id"]
+            constructors_points_chart.append(
+                {
+                    "display_name": row["display_name"],
+                    "logo_url": row.get("logo_url"),
+                    "color": row.get("color"),
+                    "points": [season_total_by_round_and_team[rn][team_id] for rn in completed_rounds],
+                }
+            )
+
     return templates.TemplateResponse(
         request,
-        "ft_schedule.html",
+        "ft_landing.html",
         {
             "seasons": seasons,
             "season": selected_season,
@@ -179,8 +255,22 @@ def ft_schedule(request: Request, season: int | None = None):
             "now": now,
             "can_rsvp": bool(viewer_participant_id),
             "next_race_rsvp": next_race_rsvp,
+            "completed_rounds": completed_rounds,
+            "latest_round": latest_round,
+            "race_by_round": race_by_round,
+            "total_rounds": len(races),
+            "drivers_timeline": drivers_timeline,
+            "constructors_timeline": constructors_timeline,
+            "drivers_points_chart": drivers_points_chart,
+            "constructors_points_chart": constructors_points_chart,
         },
     )
+
+
+@router.get("/formula-tour/schedule")
+def ft_schedule_redirect(request: Request):
+    query = request.url.query
+    return RedirectResponse(f"/series/formula-tour{'?' + query if query else ''}", status_code=301)
 
 
 CAR_NUMBER_STATUSES = ("available", "assigned", "expiring")
@@ -276,16 +366,9 @@ def ft_scoring(request: Request):
 
 
 @router.get("/formula-tour/standings")
-def ft_standings(request: Request, tab: str = "sim"):
-    if tab not in STANDINGS_TABS:
-        tab = "sim"
-    season_id = get_season_id(str(CURRENT_SEASON))
-    rows, progression = get_standings_rows(tab, season_id)
-    return templates.TemplateResponse(
-        request,
-        "ft_standings.html",
-        {"active_tab": tab, "rows": rows, "progression": progression, "empty_copy": TAB_EMPTY_COPY[tab]},
-    )
+def ft_standings_redirect(request: Request):
+    query = request.url.query
+    return RedirectResponse(f"/series/formula-tour{'?' + query if query else ''}", status_code=301)
 
 
 def _resolve_active_season(season: int | None) -> tuple[list[str], str]:
@@ -305,34 +388,17 @@ def _resolve_active_season(season: int | None) -> tuple[list[str], str]:
     return seasons, str(CURRENT_SEASON)
 
 
-def _completed_sim_races(season: int) -> list[dict]:
-    # Our own sim race results, not F1's — only rounds with an actual
-    # iRacing CSV import have a winner to show. The Grand Prix column
-    # still borrows the real F1 round's flag (this is still "round N,
-    # paired with the Belgian GP"), but Date is our own sim race date,
-    # not the F1 date.
-    races = get_season_timeline(season)
-    return [r for r in races if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
-
-
 @router.get("/formula-tour/results")
-def ft_results(request: Request, season: int | None = None):
-    seasons, selected_season = _resolve_active_season(season)
-    races = _completed_sim_races(int(selected_season))
-
-    return templates.TemplateResponse(
-        request,
-        "ft_results.html",
-        {
-            "seasons": seasons,
-            "selected_season": selected_season,
-            "races": races,
-            "gp_races": races,
-        },
-    )
+def ft_results_redirect(request: Request):
+    return RedirectResponse("/series/formula-tour", status_code=301)
 
 
 @router.get("/formula-tour/results/{season}/{round_number}")
+def ft_result_detail_redirect(request: Request, season: int, round_number: int):
+    return RedirectResponse(f"/series/formula-tour/results/{season}/{round_number}", status_code=301)
+
+
+@router.get("/series/formula-tour/results/{season}/{round_number}")
 def ft_result_detail(request: Request, season: int, round_number: int):
     seasons, selected_season = _resolve_active_season(season)
     timeline = get_season_timeline(int(selected_season))
@@ -403,7 +469,7 @@ def ft_result_detail(request: Request, season: int, round_number: int):
     )
 
 
-@router.post("/formula-tour/schedule/{season}/{round_number}/rsvp")
+@router.post("/series/formula-tour/{season}/{round_number}/rsvp")
 def ft_race_rsvp(request: Request, season: int, round_number: int, status: str = Form(...), view: str = Form("buttons")):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")

@@ -90,7 +90,7 @@
 
   <p class="section-label">Formula Tour Standings</p>
   <div class="card-grid">
-    <a href="/formula-tour/standings?tab=sim" class="stat-card stat-card--clickable">
+    <a href="/series/formula-tour?tab=sim#standings" class="stat-card stat-card--clickable">
       <svg class="stat-card__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <circle cx="12" cy="12" r="9"/>
         <circle cx="12" cy="12" r="2.5"/>
@@ -101,7 +101,7 @@
         {% if sim_racing_leader %}{{ sim_racing_leader.display_name }}{{ role_badge(sim_racing_leader.role) }}{% else %}—{% endif %}
       </div>
     </a>
-    <a href="/formula-tour/standings?tab=constructors" class="stat-card stat-card--clickable">
+    <a href="/series/formula-tour?tab=constructors#standings" class="stat-card stat-card--clickable">
       <svg class="stat-card__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <circle cx="8.5" cy="8" r="3"/>
         <circle cx="16" cy="9" r="2.5"/>
@@ -163,7 +163,7 @@
       </div>
     {% endif %}
     <div class="stat-card__cta">
-      <a href="/formula-tour/schedule" class="form-submit">See League Schedule</a>
+      <a href="/series/formula-tour" class="form-submit">See League Schedule</a>
     </div>
   </div>
 {% endblock %}
