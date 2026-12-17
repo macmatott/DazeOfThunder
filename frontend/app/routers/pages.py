@@ -10,6 +10,8 @@ from app.services.constructor_draft import get_pairs
 from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown, get_season_id
 from app.services.f1_schedule import (
     compute_race_summary,
+    compute_season_award_tallies,
+    compute_track_records,
     get_season_timeline,
     get_sim_session_details_by_round,
     get_upcoming_races,
@@ -23,6 +25,11 @@ from app.services.participants import (
     parse_iracing_cust_id,
     participant_photo_url,
     update_participant,
+)
+from app.services.race_rsvps import (
+    InvalidRsvpStatusError,
+    get_race_rsvp_summary,
+    set_race_rsvp,
 )
 from app.services.scoring_rules import (
     MultipleActiveScoringRuleVersionsError,
@@ -153,6 +160,12 @@ def ft_schedule(request: Request, season: int | None = None):
     now = datetime.now(timezone.utc)
     sim_countdown = compute_draft_countdown(next_sim_race["sim_datetime"], now) if next_sim_race else None
     sim_race_complete = bool(next_sim_race and next_sim_race.get("sim_session_detail"))
+    viewer_participant_id = (request.state.current_user or {}).get("participant_id")
+    next_race_rsvp = (
+        get_race_rsvp_summary(int(selected_season), next_sim_race["round_number"], viewer_participant_id)
+        if next_sim_race
+        else None
+    )
 
     return templates.TemplateResponse(
         request,
@@ -165,6 +178,8 @@ def ft_schedule(request: Request, season: int | None = None):
             "sim_countdown": sim_countdown,
             "sim_race_complete": sim_race_complete,
             "now": now,
+            "can_rsvp": bool(viewer_participant_id),
+            "next_race_rsvp": next_race_rsvp,
         },
     )
 
@@ -326,20 +341,45 @@ def ft_result_detail(request: Request, season: int, round_number: int):
     if not race:
         raise HTTPException(status_code=404)
 
-    # The Grand Prix quick-jump only ever offers rounds that actually have
-    # results to show — a round without a sim_session_detail yet (this
-    # page's own preview branch) still gets its own URL, just not a slot
-    # in that dropdown.
-    gp_races = [r for r in timeline if r["sim_session_detail"] and r["sim_session_detail"]["results"]]
+    # Every round in the season gets a slot in the Grand Prix quick-jump,
+    # whether it has results yet or not — this page's own preview branch
+    # handles rounds without a sim_session_detail, so the dropdown can
+    # link straight there too.
+    gp_races = timeline
 
     race_summary = None
     standings_through_round = None
     constructor_standings_through_round = None
+    race_rsvp_summary = None
+    can_rsvp = False
+    prior_season_race = None
+    season_award_tallies = None
+    all_time_award_tallies = None
+    track_records = compute_track_records(race["track_name"])
     if race["sim_session_detail"] and race["sim_session_detail"]["results"]:
         race_summary = compute_race_summary(race["sim_session_detail"])
         season_id = get_season_id(str(selected_season))
         standings_through_round = get_sim_standings_through_round(season_id, round_number)
         constructor_standings_through_round = get_constructor_standings_through_round(season_id, round_number)
+        season_award_tallies = compute_season_award_tallies(int(selected_season), "season")
+        all_time_award_tallies = compute_season_award_tallies(int(selected_season), "all_time")
+    else:
+        viewer_participant_id = (request.state.current_user or {}).get("participant_id")
+        can_rsvp = bool(viewer_participant_id)
+        race_rsvp_summary = get_race_rsvp_summary(int(selected_season), round_number, viewer_participant_id)
+
+        # Same track, one season back — round numbers don't line up
+        # between seasons (2026 only raced a partial calendar, and 2027's
+        # rotation isn't the same tracks in the same order), so "last
+        # time we raced here" has to match on the track itself, not the
+        # round slot. Most 2027 tracks simply won't have a 2026 race to
+        # show yet — that's expected, not a bug.
+        prior_timeline = get_season_timeline(int(selected_season) - 1)
+        prior_season_matches = [r for r in prior_timeline if r["track_name"] == race["track_name"]]
+        prior_season_race = next(
+            (r for r in prior_season_matches if r["sim_session_detail"] and r["sim_session_detail"].get("results")),
+            prior_season_matches[0] if prior_season_matches else None,
+        )
 
     return templates.TemplateResponse(
         request,
@@ -352,8 +392,42 @@ def ft_result_detail(request: Request, season: int, round_number: int):
             "race_summary": race_summary,
             "standings_through_round": standings_through_round,
             "constructor_standings_through_round": constructor_standings_through_round,
+            "race_rsvp_summary": race_rsvp_summary,
+            "can_rsvp": can_rsvp,
+            "prior_season_race": prior_season_race,
+            "prior_season": int(selected_season) - 1,
+            "track_records": track_records,
+            "season_award_tallies": season_award_tallies,
+            "all_time_award_tallies": all_time_award_tallies,
             "total_rounds": len(timeline),
         },
+    )
+
+
+@router.post("/formula-tour/schedule/{season}/{round_number}/rsvp")
+def ft_race_rsvp(request: Request, season: int, round_number: int, status: str = Form(...), view: str = Form("buttons")):
+    if not request.state.current_user:
+        return RedirectResponse("/auth/login")
+    participant_id = request.state.current_user.get("participant_id")
+    if not participant_id:
+        return RedirectResponse("/")
+
+    try:
+        set_race_rsvp(season, round_number, participant_id, status)
+    except InvalidRsvpStatusError:
+        pass
+
+    summary = get_race_rsvp_summary(season, round_number, participant_id)
+    if view == "cards":
+        return templates.TemplateResponse(
+            request,
+            "_race_rsvp_cards.html",
+            {"season": season, "round_number": round_number, "summary": summary, "can_rsvp": True},
+        )
+    return templates.TemplateResponse(
+        request,
+        "_race_rsvp_widget.html",
+        {"season": season, "round_number": round_number, "summary": summary},
     )
 
 

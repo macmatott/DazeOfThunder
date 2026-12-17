@@ -14,7 +14,7 @@
   </span>
 {% endmacro %}
 
-{% macro _race_card_inner(race, effective_bg) %}
+{% macro _race_card_inner(race, effective_bg, show_status=True) %}
   <div class="race-card__image">
     <div class="race-card__photo"{% if effective_bg %} style="background-image: url('{{ effective_bg }}')"{% endif %}></div>
     {% if race.track_image_url %}
@@ -25,22 +25,32 @@
     <div class="race-card__round">Round {{ race.round_number }}</div>
     <div class="race-card__title">{{ race.race_name }}</div>
     <div class="race-card__meta">
-      <span class="race-card__meta-item">📅 {{ race.sim_date }}, 8:30 PM EST</span>
-      {% if race.iracing_track %}<span class="race-card__meta-item">🏎 {{ race.iracing_track }}</span>{% endif %}
+      <span class="race-card__meta-item">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        {{ race.sim_date }}, 8:30 PM EST
+      </span>
+      {% if race.iracing_track %}
+        <span class="race-card__meta-item">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M19 17h2a1 1 0 0 0 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3a2.3 2.3 0 0 0-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4a1 1 0 0 0 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>
+          {{ race.iracing_track }}
+        </span>
+      {% endif %}
       {% if race.sim_race_canceled_reason %}
         <span class="race-card__meta-item">🚫 {{ race.sim_race_canceled_reason }}</span>
       {% elif race.sim_laps %}
         <span class="race-card__meta-item">🏁 {{ race.sim_laps }} laps</span>
       {% endif %}
     </div>
-    {% if race.sim_race_canceled_reason %}
-      <span class="race-card__status race-card__status--canceled" title="{{ race.sim_race_canceled_reason }}">Canceled</span>
-    {% elif race.is_next_sim_race %}
-      <span class="race-card__status race-card__status--next">● Next Race</span>
-    {% elif race.is_sim_past %}
-      <span class="race-card__status race-card__status--past">✓ Complete</span>
-    {% else %}
-      <span class="race-card__status race-card__status--upcoming">Upcoming</span>
+    {% if show_status %}
+      {% if race.sim_race_canceled_reason %}
+        <span class="race-card__status race-card__status--canceled" title="{{ race.sim_race_canceled_reason }}">Canceled</span>
+      {% elif race.is_next_sim_race %}
+        <span class="race-card__status race-card__status--next">● Next Race</span>
+      {% elif race.is_sim_past %}
+        <span class="race-card__status race-card__status--past">✓ Complete</span>
+      {% else %}
+        <span class="race-card__status race-card__status--upcoming">Upcoming</span>
+      {% endif %}
     {% endif %}
     {% if race.sim_session_detail and race.sim_session_detail.results %}
       {{ _race_podium(race.sim_session_detail.results) }}
@@ -67,14 +77,32 @@
      one yet), so this always has the existing blurred photo to fall
      back to. See f1_schedule.py's track_background_sharp_url. #}
   {% set effective_bg = (race.track_background_sharp_url if not race.is_sim_past else none) or race.track_background_url %}
-  {% set row_classes = "race-card" ~ (" race-card--past" if race.is_sim_past else "") ~ (" race-card--next" if race.is_next_sim_race else "") ~ (" race-card--canceled" if race.sim_race_canceled_reason else "") %}
+  {% set is_upcoming = not race.is_sim_past and not race.is_next_sim_race and not race.sim_race_canceled_reason %}
+  {% set row_classes = "race-card" ~ (" race-card--past" if race.is_sim_past else "") ~ (" race-card--next" if race.is_next_sim_race else "") ~ (" race-card--canceled" if race.sim_race_canceled_reason else "") ~ (" race-card--upcoming" if is_upcoming else "") %}
   {# Every round links to its own page under /formula-tour/results —
      the full per-driver breakdown once results exist, or a track-
      preview (map + race info) beforehand. See ft_result_detail's
      preview branch in pages.py. #}
-  <a class="{{ row_classes }}" id="round-{{ race.round_number }}" href="/formula-tour/results/{{ season }}/{{ race.round_number }}">
-    {{ _race_card_inner(race, effective_bg) }}
-  </a>
+  {% if race.is_next_sim_race and can_rsvp %}
+    {# RSVP buttons can't nest inside an <a> (the card's own link), so
+       they're a sibling, absolutely positioned over the card's own
+       bottom-right corner rather than added below it — keeps the card
+       at its original height (see .race-card-group in style.css). #}
+    <div class="race-card-group" id="round-{{ race.round_number }}">
+      <a class="{{ row_classes }}" href="/formula-tour/results/{{ season }}/{{ race.round_number }}">
+        {{ _race_card_inner(race, effective_bg) }}
+      </a>
+      <div class="race-card__rsvp-row">
+        {% with season=season, round_number=race.round_number, summary=next_race_rsvp %}
+          {% include "_race_rsvp_widget.html" %}
+        {% endwith %}
+      </div>
+    </div>
+  {% else %}
+    <a class="{{ row_classes }}" id="round-{{ race.round_number }}" href="/formula-tour/results/{{ season }}/{{ race.round_number }}">
+      {{ _race_card_inner(race, effective_bg) }}
+    </a>
+  {% endif %}
 {% endmacro %}
 
 {% block content %}

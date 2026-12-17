@@ -21,7 +21,7 @@ an old season's schedule page.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -243,6 +243,12 @@ F1_LAPS_BY_ROUND: dict[str, dict[int, int]] = {
 # see IRACING_TRACK_BY_ROUND). Set by league admin, chosen to still land
 # close to 50% of the real GP distance; takes precedence over the
 # 50%-of-F1-distance formula.
+#
+# 2027 real-world F1 races are a fixed 290 km regardless of circuit (a
+# rules change, unlike 2026 and earlier where race distance varied by
+# lap count) — so every 2027 round is overridden here instead, each at
+# round(145 km / that round's lap length) (half rounds up), rather than
+# filling in F1_LAPS_BY_ROUND["2027"] and halving it like 2026 does.
 SIM_LAPS_OVERRIDE_BY_ROUND: dict[str, dict[int, int]] = {
     "2026": {
         14: 48,  # Tsukuba Circuit — 2000 Full
@@ -253,7 +259,32 @@ SIM_LAPS_OVERRIDE_BY_ROUND: dict[str, dict[int, int]] = {
         22: 40,  # Lime Rock Park — Chicanes (swapped in from round 23)
         23: 100,  # Worldwide Technology Raceway (Gateway)
     },
-    "2027": {},
+    "2027": {
+        1: 32,  # Hockenheimring Baden-Württemberg — 4.57 km/lap
+        2: 46,  # Long Beach Street Circuit — 3.16 km/lap
+        3: 45,  # Adelaide Street Circuit — 3.23 km/lap
+        4: 25,  # Suzuka International Racing Course — 5.8 km/lap
+        5: 26,  # Watkins Glen International — 5.55 km/lap
+        6: 27,  # Miami International Autodrome — 5.4 km/lap
+        7: 33,  # Circuit Gilles Villeneuve — 4.36 km/lap
+        8: 27,  # Qualcomm Circuit (Naval Base Coronado) — 5.47 km/lap
+        9: 32,  # Algarve International Circuit — 4.59 km/lap
+        10: 25,  # Silverstone Circuit — 5.89 km/lap
+        11: 34,  # Red Bull Ring — 4.31 km/lap
+        12: 21,  # Circuit de Spa-Francorchamps — 7 km/lap
+        13: 33,  # Hungaroring — 4.38 km/lap
+        14: 25,  # Autodromo Nazionale Monza — 5.79 km/lap
+        15: 31,  # Circuit de Barcelona Catalunya — 4.65 km/lap
+        16: 25,  # Daytona International Speedway — 5.72 km/lap
+        17: 34,  # Circuit Park Zandvoort — 4.25 km/lap
+        18: 50,  # St Petersburg — 2.9 km/lap
+        19: 26,  # Circuit of the Americas — 5.51 km/lap
+        20: 34,  # Autódromo Hermanos Rodríguez — 4.3 km/lap
+        21: 34,  # Autódromo José Carlos Pace — 4.3 km/lap
+        22: 22,  # Road America — 6.51 km/lap
+        23: 30,  # Autodromo Internazionale Enzo e Dino Ferrari — 4.9 km/lap
+        24: 36,  # Road Atlanta — 4.08 km/lap
+    },
 }
 
 
@@ -311,7 +342,7 @@ IRACING_TRACK_BY_ROUND: dict[str, dict[int, str]] = {
         14: "Autodromo Nazionale Monza — Grand Prix",
         15: "Circuit de Barcelona Catalunya — Grand Prix",
         16: "Daytona International Speedway — Road Course",
-        17: "Circuit Zandvoort — Grand Prix",
+        17: "Circuit Park Zandvoort — Grand Prix",
         18: "St Petersburg — Grand Prix",
         19: "Circuit of the Americas — Grand Prix",
         20: "Autódromo Hermanos Rodríguez — Grand Prix",
@@ -355,6 +386,21 @@ def _get_track_turns() -> dict[str, int]:
         .data
     )
     return {row["name"]: row["turns"] for row in rows}
+
+
+def _get_track_lap_distances() -> dict[str, float]:
+    """Track names -> lap length in miles, same table/keying as
+    _get_track_turns. A track with no figure entered yet is simply
+    absent here, so callers fall back to showing a blank."""
+    rows = (
+        public_client()
+        .table("iracing_tracks")
+        .select("name, lap_distance_mi")
+        .not_.is_("lap_distance_mi", "null")
+        .execute()
+        .data
+    )
+    return {row["name"]: row["lap_distance_mi"] for row in rows}
 
 
 def _race_datetime(race: dict) -> datetime:
@@ -863,15 +909,228 @@ def compute_race_summary(detail: dict) -> dict:
     return {"podiums": podiums, "awards": awards, "stats": stats}
 
 
+def compute_track_records(track_name: str) -> dict | None:
+    """All-time records at this specific track, across every season with
+    real sim results — not just one round's own awards (compute_race_summary
+    above), but the best/most ever posted here. Fastest lap, cleanest
+    drive, and biggest position gain are single-race bests (the one
+    standout drive, so showing the year it happened is meaningful); most
+    wins, most laps led, and most consistent are career aggregates at this
+    track (summed/counted/averaged per driver across every race they've
+    run here) — running totals that keep accumulating as more seasons are
+    raced, so unlike the single-race bests there's no one "year it was
+    set" worth displaying. None if this track has no results anywhere yet
+    (most 2027 tracks, since only a handful repeat from 2026's partial
+    season — see get_season_timeline's track_name)."""
+    all_results: list[dict] = []
+    for season_name in list_seasons_with_sim_results():
+        for race in get_season_timeline(int(season_name)):
+            if race["track_name"] != track_name:
+                continue
+            detail = race["sim_session_detail"]
+            if detail and detail["results"]:
+                all_results.extend(dict(r, _season=season_name) for r in detail["results"])
+
+    if not all_results:
+        return None
+
+    fastest_lap = min(
+        (r for r in all_results if _parse_lap_time_seconds(r["fastest_lap_time"]) is not None),
+        key=lambda r: _parse_lap_time_seconds(r["fastest_lap_time"]),
+        default=None,
+    )
+    cleanest_drive = min(
+        (r for r in all_results if r["incidents"] is not None), key=lambda r: r["incidents"], default=None
+    )
+    gains = [
+        (r, r["start_position"] - r["position"])
+        for r in all_results
+        if r["start_position"] is not None and r["position"] is not None
+    ]
+    positions_gained, positions_gained_value = max(gains, key=lambda pair: pair[1], default=(None, None))
+
+    wins_by_driver: Counter[str] = Counter()
+    laps_led_by_driver: Counter[str] = Counter()
+    consistency_by_driver: dict[str, list[float]] = defaultdict(list)
+    for r in all_results:
+        name = r["driver_name"]
+        if r["position"] == 1:
+            wins_by_driver[name] += 1
+        if r["laps_led"]:
+            laps_led_by_driver[name] += r["laps_led"]
+        avg_seconds = _parse_lap_time_seconds(r["average_lap_time"])
+        fastest_seconds = _parse_lap_time_seconds(r["fastest_lap_time"])
+        if avg_seconds is not None and fastest_seconds is not None:
+            consistency_by_driver[name].append(avg_seconds - fastest_seconds)
+
+    # Career totals are ties far more often than single-race bests (a
+    # handful of races at a track makes "2 wins apiece" common) — list
+    # every driver at the record value rather than silently picking one,
+    # which is what a plain max()/min() would do.
+    most_wins_count = max(wins_by_driver.values(), default=None)
+    most_wins_names = _tied_names(wins_by_driver, most_wins_count)
+    most_laps_led_count = max(laps_led_by_driver.values(), default=None)
+    most_laps_led_names = _tied_names(laps_led_by_driver, most_laps_led_count)
+    consistency_avgs = {name: sum(vals) / len(vals) for name, vals in consistency_by_driver.items()}
+    most_consistent_avg = min(consistency_avgs.values(), default=None)
+    most_consistent_names = _tied_names(consistency_avgs, most_consistent_avg)
+
+    return {
+        "fastest_lap": fastest_lap,
+        "fastest_lap_year": fastest_lap["_season"] if fastest_lap else None,
+        "cleanest_drive": cleanest_drive,
+        "cleanest_drive_year": cleanest_drive["_season"] if cleanest_drive else None,
+        "positions_gained": positions_gained,
+        "positions_gained_value": positions_gained_value,
+        "positions_gained_year": positions_gained["_season"] if positions_gained else None,
+        "most_wins_names": most_wins_names,
+        "most_wins_count": most_wins_count,
+        "most_laps_led_names": most_laps_led_names,
+        "most_laps_led_count": most_laps_led_count,
+        "most_consistent_names": most_consistent_names,
+        "most_consistent_value": _format_lap_seconds(most_consistent_avg),
+    }
+
+
+def _tied_names(value_by_driver: dict[str, float], record_value: float | None) -> list[str]:
+    """Every driver sitting at the record value, alphabetical — not just
+    whichever one happened to be seen first."""
+    if record_value is None:
+        return []
+    return sorted(name for name, value in value_by_driver.items() if value == record_value)
+
+
+SEASON_AWARD_CATEGORIES = (
+    "most_wins",
+    "cleanest_drive",
+    "fastest_lap",
+    "pole_position",
+    "most_laps_led",
+    "most_consistent",
+    "positions_gained",
+)
+
+
+def _tied_award_rows(results: list[dict]) -> dict[str, list[tuple[dict, str]]]:
+    """Every driver who won each of the seven awards in one race's own
+    results, paired with a short human-readable detail of *how* (e.g.
+    "1:56.845" for a fastest lap, "4 inc" for a clean drive) — unlike
+    compute_race_summary's single pick per award (which just takes
+    whichever tied row min()/max() happens to see first), a race where
+    two drivers logged the exact same incident count both get credit for
+    Cleanest Drive here, since that's what feeds the season tally below
+    (compute_season_award_tallies) and a silently-dropped tie would
+    undercount a driver's real total. The detail string is what the
+    Season Stats box's hover tooltip shows per qualifying race."""
+    fastest_candidates = [
+        (r, s) for r in results if (s := _parse_lap_time_seconds(r["fastest_lap_time"])) is not None
+    ]
+    clean_candidates = [(r, r["incidents"]) for r in results if r["incidents"] is not None]
+    gain_candidates = [
+        (r, r["start_position"] - r["position"])
+        for r in results
+        if r["start_position"] is not None and r["position"] is not None
+    ]
+    gain_candidates = [(r, g) for r, g in gain_candidates if g > 0]
+    led_candidates = [(r, r["laps_led"]) for r in results if r["laps_led"]]
+    consistency_candidates = [
+        (r, avg - fastest)
+        for r in results
+        if (avg := _parse_lap_time_seconds(r["average_lap_time"])) is not None
+        and (fastest := _parse_lap_time_seconds(r["fastest_lap_time"])) is not None
+    ]
+
+    def _tied_at(pairs: list[tuple[dict, float]], pick) -> list[tuple[dict, float]]:
+        if not pairs:
+            return []
+        best = pick(value for _, value in pairs)
+        return [(r, value) for r, value in pairs if value == best]
+
+    return {
+        "most_wins": [(r, "Race winner") for r in results if r["position"] == 1],
+        "fastest_lap": [(r, r["fastest_lap_time"]) for r, _ in _tied_at(fastest_candidates, min)],
+        "cleanest_drive": [(r, f"{inc} inc") for r, inc in _tied_at(clean_candidates, min)],
+        "pole_position": [(r, "Pole position") for r in results if r["start_position"] == 1],
+        "most_laps_led": [(r, f"{led} laps led") for r, led in _tied_at(led_candidates, max)],
+        "most_consistent": [
+            (r, f"±{_format_lap_seconds(gap)}") for r, gap in _tied_at(consistency_candidates, min)
+        ],
+        "positions_gained": [(r, f"+{gain} positions") for r, gain in _tied_at(gain_candidates, max)],
+    }
+
+
+def compute_season_award_tallies(season: int, scope: str) -> list[dict]:
+    """How many races each driver has won each of the seven awards —
+    scope="season" counts every result from this one season, full stop
+    (not just the rounds raced before whichever round's results page
+    happens to be open); scope="all_time" adds every other season with
+    results on top of that. Returns one dict per category in
+    SEASON_AWARD_CATEGORIES order, each holding that category's drivers
+    ranked by win count (ties broken alphabetically, same philosophy as
+    compute_track_records); each ranking also carries a "races" list
+    (newest first) of every qualifying race — track, date, and the
+    _tied_award_rows detail string — for the Season Stats box's hover
+    tooltip."""
+    seasons_to_scan = (
+        [str(season)] if scope == "season" else list_seasons_with_sim_results()
+    )
+
+    tallies: dict[str, Counter[str]] = {category: Counter() for category in SEASON_AWARD_CATEGORIES}
+    races_by_driver: dict[str, dict[str, list[tuple[datetime, dict]]]] = {
+        category: defaultdict(list) for category in SEASON_AWARD_CATEGORIES
+    }
+    for season_name in seasons_to_scan:
+        for race in get_season_timeline(int(season_name)):
+            detail = race["sim_session_detail"]
+            if not detail or not detail["results"]:
+                continue
+            tied = _tied_award_rows(detail["results"])
+            for category, pairs in tied.items():
+                for r, label in pairs:
+                    name = r["driver_name"]
+                    tallies[category][name] += 1
+                    races_by_driver[category][name].append(
+                        (
+                            race["sim_datetime"],
+                            {
+                                "track_name": race["track_name"],
+                                "date": race["sim_datetime"].strftime("%d %b %Y"),
+                                "detail": label,
+                            },
+                        )
+                    )
+
+    result = []
+    for category in SEASON_AWARD_CATEGORIES:
+        rankings = [
+            {
+                "driver_name": name,
+                "count": count,
+                "races": [
+                    race
+                    for _, race in sorted(
+                        races_by_driver[category][name], key=lambda pair: pair[0], reverse=True
+                    )
+                ],
+            }
+            for name, count in tallies[category].items()
+        ]
+        rankings.sort(key=lambda row: (-row["count"], row["driver_name"]))
+        result.append({"category": category, "rankings": rankings})
+    return result
+
+
 def _merge_schedule_with_results(
     season_name: str,
     schedule: list[dict],
     now: datetime,
     paid_track_names: set[str] = frozenset(),
     track_turns: dict[str, int] | None = None,
+    track_lap_distances: dict[str, float] | None = None,
     sim_session_details: dict[int, dict] | None = None,
 ) -> list[dict]:
     track_turns = track_turns or {}
+    track_lap_distances = track_lap_distances or {}
     sim_session_details = sim_session_details or {}
     races = []
     next_assigned = False
@@ -919,8 +1178,10 @@ def _merge_schedule_with_results(
         formatted["is_sim_past"] = formatted["sim_datetime"] < now
 
         track_name, _ = _split_track_name(formatted["iracing_track"])
+        formatted["track_name"] = track_name
         formatted["iracing_track_is_paid"] = track_name in paid_track_names
         formatted["track_turns"] = track_turns.get(track_name)
+        formatted["track_lap_distance_mi"] = track_lap_distances.get(track_name)
 
         # Real per-round session detail (event + full results), not
         # placeholder data — a round has no entry here (and the schedule
@@ -990,11 +1251,13 @@ def get_season_timeline(season: int, *, now: datetime | None = None) -> list[dic
 
     paid_track_names = _get_paid_track_names()
     track_turns = _get_track_turns()
+    track_lap_distances = _get_track_lap_distances()
     return _merge_schedule_with_results(
         str(season),
         schedule,
         now,
         paid_track_names=paid_track_names,
         track_turns=track_turns,
+        track_lap_distances=track_lap_distances,
         sim_session_details=sim_session_details,
     )

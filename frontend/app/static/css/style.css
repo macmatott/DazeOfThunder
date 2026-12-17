@@ -29,7 +29,7 @@
   --color-bronze: #d1874a;
 
   --font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
-  --font-data: "IBM Plex Mono", "Courier New", monospace;
+  --font-data: var(--font-display);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -983,6 +983,14 @@ main.main--xwide {
   margin-top: var(--space-4);
 }
 
+/* The Race Participation Preview cards already carry their own
+   border/background per status — the .tower's own panel behind them
+   just reads as a redundant box peeking out around/between the cards. */
+.tower--plain {
+  border: none;
+  background: none;
+}
+
 .tower__header {
   display: flex;
   align-items: center;
@@ -1844,6 +1852,14 @@ main.main--xwide {
   color: var(--color-positive);
 }
 
+.results-jump-nav__link--purple {
+  color: #b088f9;
+}
+
+.results-jump-nav__link--pink {
+  color: #ec6bb3;
+}
+
 /* The season and results-type <select>s each need their own <form> to
    submit/reload on change — display: contents drops the form itself
    out of the flex layout so only its child <select> counts as a
@@ -2032,7 +2048,14 @@ a.race-card:focus-visible {
 }
 
 .race-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
+}
+
+.race-card__meta-item svg {
+  flex-shrink: 0;
 }
 
 .race-card__info .race-podium {
@@ -2104,13 +2127,83 @@ a.race-card:focus-visible {
 
 .race-card--next {
   border-color: var(--color-accent);
-  background: rgba(232, 163, 61, 0.06);
+  background: linear-gradient(to right, rgba(232, 163, 61, 0.32), rgba(232, 163, 61, 0) 80%);
 }
 
 .race-card--canceled {
   opacity: 0.75;
 }
 
+.race-card--upcoming {
+  border-color: var(--color-accent-blue);
+  background: linear-gradient(to right, rgba(34, 114, 241, 0.32), rgba(34, 114, 241, 0) 100%);
+}
+
+.race-card__status--upcoming {
+  border-color: var(--color-accent-blue);
+  color: var(--color-accent-blue);
+}
+
+/* The blue tint makes the usual dim/secondary text hard to read — bump
+   it to full brightness here, scoped to this card the same way
+   .race-card-group does for the Next Race card. */
+.race-card--upcoming .race-card__round,
+.race-card--upcoming .race-card__meta,
+.race-card--upcoming .race-card__days-label {
+  color: var(--color-text);
+}
+
+/* Next Race card with RSVP: the card itself can't be the RSVP buttons'
+   wrapping <a> (forms/buttons can't nest inside a link), so the RSVP
+   controls are a sibling of the <a>, absolutely positioned over the
+   card's own bottom-right corner (under the countdown) rather than
+   added as extra height below it — keeps the card (and its track photo)
+   at their original size. */
+.race-card-group {
+  position: relative;
+}
+
+/* Shift the countdown toward the top of its column (instead of the
+   usual vertical-center) so the RSVP overlay below has clear room
+   under it rather than butting up against the seconds digits. */
+.race-card-group .race-card__countdown {
+  justify-content: flex-start;
+  padding-top: var(--space-2);
+}
+
+.race-card__rsvp-row {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+}
+
+/* Inline (label beside buttons) instead of _race_rsvp_widget.html's
+   default stacked layout — compact enough to sit under the countdown. */
+.race-card__rsvp-row .race-rsvp {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 0;
+}
+
+.race-card__rsvp-row .race-rsvp__label {
+  margin-bottom: 0;
+}
+
+/* The Next Race card's own background tint (.race-card--next) makes
+   the usual dim/secondary text (round label, date/track meta, countdown
+   unit labels, RSVP label) hard to read — bump it all to full text
+   brightness here, scoped to this one card rather than changing those
+   shared classes everywhere else they're used. (RSVP buttons get their
+   own filled background below, so they don't need this.) */
+.race-card-group .race-card__round,
+.race-card-group .race-card__meta,
+.race-card-group .sim-countdown__unit-label,
+.race-card-group .race-rsvp__label {
+  color: var(--color-text);
+}
 .tower__empty {
   padding: var(--space-5);
   text-align: center;
@@ -2789,6 +2882,11 @@ a.race-card:focus-visible {
   flex: 1;
 }
 
+.prior-season-meta {
+  padding: var(--space-3) var(--space-3) 0;
+  margin-top: 0;
+}
+
 .race-results-cell--full {
   grid-column: 1 / -1;
 }
@@ -2982,6 +3080,14 @@ a.race-card:focus-visible {
   color: var(--color-positive);
 }
 
+.race-box-heading--purple {
+  color: #b088f9;
+}
+
+.race-box-heading--pink {
+  color: #ec6bb3;
+}
+
 .race-summary-subheader {
   display: flex;
   align-items: center;
@@ -3016,6 +3122,231 @@ a.race-card:focus-visible {
   .tile-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* Track Records has no podiums/stats panel alongside it like Race
+   Summary's Awards does, so its 6 tiles are the only thing filling the
+   box — 2 columns x 3 rows uses more of that height than 3x2 would.
+   .tower--fill (below) stretches the grid itself to the tower's full
+   height; grid-auto-rows: 1fr then shares that height evenly across all
+   3 rows, so the tiles grow to close the gap instead of leaving it
+   below a natural-height grid. */
+.tile-grid--2col {
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 1fr;
+}
+
+.tower--fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.tower--fill > .tile-grid {
+  flex: 1;
+}
+
+.tower--fill .award-tile {
+  height: 100%;
+  justify-content: center;
+}
+
+/* Season Stats — how many races each driver has won each award this
+   season (compute_season_award_tallies). Everything (both scopes,
+   all 6 categories) is rendered up front; season_stats.js just shows one
+   category+scope panel at a time and paginates its rows, same
+   progressive-enhancement shape as table_pagination.js. .season-stats
+   stretches to fill .tower--fill the same way .tile-grid does for Track
+   Records, but since only one panel's rows are ever visible, the excess
+   height goes to .season-stats__panels (flex: 1) instead of the rows
+   themselves, which pins the Season/All-time + pager footer to the very
+   bottom of the box regardless of how many rows the active tab has. */
+.tower--fill > .season-stats {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.season-stats__panels {
+  flex: 1;
+}
+
+.season-stats__tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
+  overflow-x: auto;
+}
+
+.season-stats__tab {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface);
+  color: var(--stat-color, var(--color-text));
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.season-stats__tab svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.season-stats__tab--active {
+  background: var(--stat-color, var(--color-accent));
+  border-color: var(--stat-color, var(--color-accent));
+  color: var(--color-ground);
+}
+
+.season-stats__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.season-stats__row:last-child {
+  border-bottom: none;
+}
+
+.season-stats__row[hidden] {
+  display: none;
+}
+
+.season-stats__name {
+  font-weight: 600;
+}
+
+.season-stats__icons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--stat-color, var(--color-text));
+  cursor: help;
+}
+
+.season-stats-popover__item + .season-stats-popover__item {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-rule);
+}
+
+.season-stats-popover__track {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.season-stats-popover__meta {
+  color: var(--color-text-dim);
+  font-size: 0.8rem;
+}
+
+.season-stats__count {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-text);
+  margin-left: var(--space-1);
+}
+
+.stat-accent--green {
+  --stat-color: #4fd87c;
+}
+
+.stat-accent--purple {
+  --stat-color: #b088f9;
+}
+
+.stat-accent--gold {
+  --stat-color: var(--color-gold);
+}
+
+.stat-accent--red {
+  --stat-color: #e8604f;
+}
+
+.stat-accent--teal {
+  --stat-color: #3fc5c9;
+}
+
+.stat-accent--blue {
+  --stat-color: var(--color-accent-blue);
+}
+
+.stat-accent--orange {
+  --stat-color: #f2994a;
+}
+
+.season-stats__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-rule);
+}
+
+.season-stats__scope-tabs {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.season-stats__scope-btn {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text-dim);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.season-stats__scope-btn--active {
+  background: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+  color: var(--color-text);
+}
+
+.season-stats__pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.season-stats__pager-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.season-stats__pager-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.season-stats__pager-label {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+  min-width: 48px;
+  text-align: center;
 }
 
 /* Race Statistics — one unified card, not individual .stat-card boxes
@@ -4304,6 +4635,196 @@ a.race-card:focus-visible {
 .event-rsvp-group__name {
   font-size: 0.85rem;
   padding: 2px 0;
+}
+
+/* Race RSVP — Schedule page's Next Race card + the results/preview
+   page's Race Participation Preview box. Visually similar to the Team
+   Events RSVP widget above but a separate feature (own class names),
+   same pattern as .car-number-tabs vs other tab bars. */
+.race-rsvp {
+  margin-top: var(--space-3);
+}
+
+.race-rsvp__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-2);
+}
+
+.race-rsvp__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.race-rsvp__actions form {
+  margin: 0;
+}
+
+.race-rsvp-btn {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.race-rsvp-btn:hover {
+  border-color: var(--color-accent);
+}
+
+.race-rsvp-btn--active.race-rsvp-btn--going {
+  background: var(--color-positive);
+  border-color: var(--color-positive);
+  color: var(--color-ground);
+}
+
+.race-rsvp-btn--active.race-rsvp-btn--unsure {
+  background: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+  color: var(--color-ground);
+}
+
+.race-rsvp-btn--active.race-rsvp-btn--not-going {
+  background: var(--color-negative);
+  border-color: var(--color-negative);
+  color: var(--color-ground);
+}
+
+/* Track Details is naturally much taller than the RSVP preview (it has
+   a circuit map + conditions grid); the shared .race-results-grid
+   stretches both cells to match the row's tallest box, so the three
+   status cards grow to fill that height evenly instead of leaving
+   dead space below them. */
+.race-rsvp-groups {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+/* Each card is a grid item in .race-rsvp-groups; when it's clickable it's
+   wrapped in a <form> so the click posts an RSVP, but the form itself
+   should stay invisible to that grid so its <button class="race-rsvp-group">
+   child is the thing that actually gets sized/placed like the read-only
+   <div> version does for anonymous visitors. */
+.race-rsvp-groups form {
+  display: contents;
+}
+
+.race-rsvp-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  padding: var(--space-3);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.race-rsvp-group {
+  cursor: pointer;
+}
+
+button.race-rsvp-group:hover {
+  border-color: var(--color-accent);
+}
+
+button.race-rsvp-group.race-rsvp-group--active {
+  border-width: 2px;
+}
+
+.race-rsvp-group--going {
+  border-color: var(--color-positive);
+  background: rgba(95, 184, 122, 0.22);
+}
+
+.race-rsvp-group--unsure {
+  border-color: var(--color-accent-blue);
+  background: rgba(34, 114, 241, 0.22);
+}
+
+.race-rsvp-group--not-going {
+  border-color: var(--color-negative);
+  background: rgba(217, 99, 74, 0.22);
+}
+
+.race-rsvp-group--going.race-rsvp-group--active {
+  background: rgba(95, 184, 122, 0.4);
+}
+
+.race-rsvp-group--unsure.race-rsvp-group--active {
+  background: rgba(34, 114, 241, 0.4);
+}
+
+.race-rsvp-group--not-going.race-rsvp-group--active {
+  background: rgba(217, 99, 74, 0.4);
+}
+
+.race-rsvp-group__header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-text);
+}
+
+.race-rsvp-group--going .race-rsvp-group__icon,
+.race-rsvp-group--going .race-rsvp-group__count {
+  color: var(--color-positive);
+}
+
+.race-rsvp-group--unsure .race-rsvp-group__icon,
+.race-rsvp-group--unsure .race-rsvp-group__count {
+  color: var(--color-accent-blue);
+}
+
+.race-rsvp-group--not-going .race-rsvp-group__icon,
+.race-rsvp-group--not-going .race-rsvp-group__count {
+  color: var(--color-negative);
+}
+
+.race-rsvp-group__count {
+  font-family: var(--font-data);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.race-rsvp-group__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+}
+
+.race-rsvp-group__name {
+  font-size: 0.85rem;
+  padding: 2px 0;
+  text-align: center;
+}
+
+.race-rsvp-group__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: var(--color-text-dim);
+  text-align: center;
 }
 
 .team-results-toggle {

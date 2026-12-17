@@ -1,0 +1,29 @@
+{# The Next Race card's RSVP button group — returned directly by the RSVP
+   POST route (hx-target scoped to #race-rsvp-{{ season }}-{{ round_number }}),
+   so it must stay self-contained (no base.html deps), same rule as
+   _team_event_card.html. Expects season, round_number, summary
+   (get_race_rsvp_summary's dict: going/not_going/unsure lists + viewer_status)
+   in context. #}
+<div class="race-rsvp" id="race-rsvp-{{ season }}-{{ round_number }}">
+  <div class="race-rsvp__label">Are you racing?</div>
+  <div class="race-rsvp__actions">
+    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="going">
+      <button type="submit" class="race-rsvp-btn race-rsvp-btn--going{% if summary.viewer_status == 'going' %} race-rsvp-btn--active{% endif %}">
+        Going
+      </button>
+    </form>
+    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="unsure">
+      <button type="submit" class="race-rsvp-btn race-rsvp-btn--unsure{% if summary.viewer_status == 'unsure' %} race-rsvp-btn--active{% endif %}">
+        Unsure
+      </button>
+    </form>
+    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="not_going">
+      <button type="submit" class="race-rsvp-btn race-rsvp-btn--not-going{% if summary.viewer_status == 'not_going' %} race-rsvp-btn--active{% endif %}">
+        Not Going
+      </button>
+    </form>
+  </div>
+</div>

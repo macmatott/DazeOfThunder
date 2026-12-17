@@ -329,3 +329,136 @@
     </div>
   </div>
 {% endmacro %}
+
+{% macro track_records_tiles(track_records, track_name) %}
+  {# Shared by both the preview page's Track Records box and the completed
+     results page's, so the all-time tiles (compute_track_records) only
+     need to be laid out once. Fastest Lap/Cleanest Drive/Positions Gained
+     are single-race bests, so their year is just that one race's season;
+     Most Wins/Most Laps Led/Most Consistent are running career totals at
+     this track that keep accumulating race after race, so there's no
+     single "year set" worth showing next to them. #}
+  {% if track_records %}
+    <div class="tile-grid tile-grid--2col">
+      {% if track_records.fastest_lap %}
+        <div class="award-tile award-tile--purple">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div>
+          <div class="award-tile__label">Fastest Lap</div>
+          <div class="award-tile__value">{{ track_records.fastest_lap.fastest_lap_time or "—" }}</div>
+          <div class="award-tile__driver">{{ track_records.fastest_lap.driver_name }}{% if track_records.fastest_lap_year %} ({{ track_records.fastest_lap_year }}){% endif %}</div>
+        </div>
+      {% endif %}
+      {% if track_records.cleanest_drive %}
+        <div class="award-tile award-tile--green">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></div>
+          <div class="award-tile__label">Cleanest Drive</div>
+          <div class="award-tile__value">{{ track_records.cleanest_drive.incidents }} inc</div>
+          <div class="award-tile__driver">{{ track_records.cleanest_drive.driver_name }}{% if track_records.cleanest_drive_year %} ({{ track_records.cleanest_drive_year }}){% endif %}</div>
+        </div>
+      {% endif %}
+      {% if track_records.positions_gained and track_records.positions_gained_value > 0 %}
+        <div class="award-tile award-tile--blue">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c3 2 4 6 4 10 0 2-1 4-2 5l-2 2-2-2c-1-1-2-3-2-5 0-4 1-8 4-10Z"/><circle cx="12" cy="9" r="1.5"/><path d="M9 16l-2 4M15 16l2 4"/></svg></div>
+          <div class="award-tile__label">Positions Gained</div>
+          <div class="award-tile__value">+{{ track_records.positions_gained_value }}</div>
+          <div class="award-tile__driver">{{ track_records.positions_gained.driver_name }}{% if track_records.positions_gained_year %} ({{ track_records.positions_gained_year }}){% endif %}</div>
+        </div>
+      {% endif %}
+      {% if track_records.most_wins_names %}
+        <div class="award-tile award-tile--gold">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M4 18h16l-1.5-8-4 3-2.5-5-2.5 5-4-3L4 18Z"/></svg></div>
+          <div class="award-tile__label">Most Wins</div>
+          <div class="award-tile__value">{{ track_records.most_wins_count }}</div>
+          <div class="award-tile__driver">{{ track_records.most_wins_names | join(", ") }}</div>
+        </div>
+      {% endif %}
+      {% if track_records.most_laps_led_names %}
+        <div class="award-tile award-tile--red">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v18"/><path d="M6 4h12l-3 4 3 4H6"/></svg></div>
+          <div class="award-tile__label">Most Laps Led</div>
+          <div class="award-tile__value">{{ track_records.most_laps_led_count }} laps</div>
+          <div class="award-tile__driver">{{ track_records.most_laps_led_names | join(", ") }}</div>
+        </div>
+      {% endif %}
+      {% if track_records.most_consistent_names %}
+        <div class="award-tile award-tile--teal">
+          <div class="award-tile__icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 3h10"/><path d="M4 9l3-5 3 5a3 3 0 0 1-6 0Z"/><path d="M14 9l3-5 3 5a3 3 0 0 1-6 0Z"/></svg></div>
+          <div class="award-tile__label">Most Consistent</div>
+          <div class="award-tile__value">±{{ track_records.most_consistent_value }}</div>
+          <div class="award-tile__driver">{{ track_records.most_consistent_names | join(", ") }}</div>
+        </div>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="tower__empty">No records yet for {{ track_name }}.</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro season_stats_widget(season_tallies, all_time_tallies) %}
+  {# Completed-results-page-only box: how many races each driver has won
+     each of the seven awards this season (compute_season_award_tallies),
+     with a Season/All-time toggle and a client-side-paginated ranked
+     list per award category (season_stats.js drives the tab/scope/page
+     switching — every scope+category combination is rendered up front
+     so the page works even before JS runs; JS just hides the rest).
+     Most Wins leads the list (category_meta order drives both tab order
+     and which panel is active by default — see season_stats_widget's
+     loop.first checks below), since it's the category people look for
+     first. #}
+  {% set category_meta = [
+    {"category": "most_wins", "label": "Most Wins", "color": "orange", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3l3.5 7M17 3l-3.5 7"/><circle cx="12" cy="15" r="5.5"/></svg>'},
+    {"category": "cleanest_drive", "label": "Cleanest Drive", "color": "green", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'},
+    {"category": "fastest_lap", "label": "Fastest Lap", "color": "purple", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>'},
+    {"category": "pole_position", "label": "Pole Position", "color": "gold", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 18h16l-1.5-8-4 3-2.5-5-2.5 5-4-3L4 18Z"/></svg>'},
+    {"category": "most_laps_led", "label": "Most Laps Led", "color": "red", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v18"/><path d="M6 4h12l-3 4 3 4H6"/></svg>'},
+    {"category": "most_consistent", "label": "Most Consistent", "color": "teal", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 3h10"/><path d="M4 9l3-5 3 5a3 3 0 0 1-6 0Z"/><path d="M14 9l3-5 3 5a3 3 0 0 1-6 0Z"/></svg>'},
+    {"category": "positions_gained", "label": "Positions Gained", "color": "blue", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c3 2 4 6 4 10 0 2-1 4-2 5l-2 2-2-2c-1-1-2-3-2-5 0-4 1-8 4-10Z"/><circle cx="12" cy="9" r="1.5"/><path d="M9 16l-2 4M15 16l2 4"/></svg>'},
+  ] %}
+  {% set tallies_by_scope = {"season": season_tallies, "all_time": all_time_tallies} %}
+  <div class="season-stats">
+    <div class="season-stats__tabs" role="tablist">
+      {% for meta in category_meta %}
+        <button type="button" class="season-stats__tab stat-accent--{{ meta.color }}{% if loop.first %} season-stats__tab--active{% endif %}" data-category="{{ meta.category }}">
+          {{ meta.icon | safe }}{{ meta.label }}
+        </button>
+      {% endfor %}
+    </div>
+    <div class="season-stats__panels">
+      {% for scope, tallies in tallies_by_scope.items() %}
+        {% for entry in tallies %}
+          {% set meta = category_meta[loop.index0] %}
+          <div class="season-stats__panel{% if scope == "season" and loop.first %} season-stats__panel--active{% endif %}" data-category="{{ entry.category }}" data-scope="{{ scope }}"{% if not (scope == "season" and loop.first) %} hidden{% endif %}>
+            {% if entry.rankings %}
+              <div class="season-stats__rows">
+                {% for row in entry.rankings %}
+                  {% set races_id = "season-stat-races-" ~ scope ~ "-" ~ entry.category ~ "-" ~ loop.index0 %}
+                  <div class="season-stats__row">
+                    <div class="season-stats__name">{{ row.driver_name }}</div>
+                    <div class="season-stats__icons stat-accent--{{ meta.color }}" data-stat-trigger data-races-target="{{ races_id }}" tabindex="0">
+                      {% for _ in range([row.count, 10] | min) %}{{ meta.icon | safe }}{% endfor %}
+                      <span class="season-stats__count">{{ row.count }}</span>
+                    </div>
+                    <script type="application/json" id="{{ races_id }}">{{ row.races | tojson }}</script>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="tower__empty">No results yet.</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+    <div class="season-stats__footer">
+      <div class="season-stats__scope-tabs" role="tablist">
+        <button type="button" class="season-stats__scope-btn season-stats__scope-btn--active" data-scope="season">Season</button>
+        <button type="button" class="season-stats__scope-btn" data-scope="all_time">All time</button>
+      </div>
+      <div class="season-stats__pager">
+        <button type="button" class="season-stats__pager-btn" data-dir="prev" aria-label="Previous page">‹</button>
+        <span class="season-stats__pager-label"></span>
+        <button type="button" class="season-stats__pager-btn" data-dir="next" aria-label="Next page">›</button>
+      </div>
+    </div>
+  </div>
+{% endmacro %}

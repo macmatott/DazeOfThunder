@@ -1,0 +1,55 @@
+{# The Race Participation Preview box's three status cards — returned
+   directly by the RSVP POST route (hx-target scoped to
+   #race-rsvp-groups-{{ season }}-{{ round_number }}), so it must stay
+   self-contained (no base.html deps), same rule as _race_rsvp_widget.html.
+   Expects season, round_number, summary (get_race_rsvp_summary's dict:
+   going/not_going/unsure lists + viewer_status), can_rsvp (bool — signed-in
+   viewer with a participant_id) in context. #}
+{% from "_macros.html" import role_badge %}
+{% macro _card(status, label, people, summary, can_rsvp, season, round_number) %}
+  {% set modifier = status.replace("_", "-") %}
+  {% set active = summary.viewer_status == status %}
+  {% set classes = "race-rsvp-group race-rsvp-group--" ~ modifier ~ (" race-rsvp-group--active" if active else "") %}
+  {% if can_rsvp %}
+    <form hx-post="/formula-tour/schedule/{{ season }}/{{ round_number }}/rsvp" hx-target="#race-rsvp-groups-{{ season }}-{{ round_number }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="{{ status }}">
+      <input type="hidden" name="view" value="cards">
+      <button type="submit" class="{{ classes }}">
+        <div class="race-rsvp-group__header">
+          {{ caller() }}
+          <div class="race-rsvp-group__count">{{ people | length }}</div>
+          <div class="race-rsvp-group__label">{{ label }}</div>
+        </div>
+        {% for p in people %}
+          <div class="race-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
+        {% else %}
+          <div class="race-rsvp-group__empty">No one yet</div>
+        {% endfor %}
+      </button>
+    </form>
+  {% else %}
+    <div class="{{ classes }}">
+      <div class="race-rsvp-group__header">
+        {{ caller() }}
+        <div class="race-rsvp-group__count">{{ people | length }}</div>
+        <div class="race-rsvp-group__label">{{ label }}</div>
+      </div>
+      {% for p in people %}
+        <div class="race-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
+      {% else %}
+        <div class="race-rsvp-group__empty">No one yet</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+<div class="race-rsvp-groups" id="race-rsvp-groups-{{ season }}-{{ round_number }}">
+  {% call _card("going", "Going", summary.going, summary, can_rsvp, season, round_number) %}
+    <svg class="race-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>
+  {% endcall %}
+  {% call _card("unsure", "Unsure", summary.unsure, summary, can_rsvp, season, round_number) %}
+    <svg class="race-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17.2h.01"/></svg>
+  {% endcall %}
+  {% call _card("not_going", "Not Going", summary.not_going, summary, can_rsvp, season, round_number) %}
+    <svg class="race-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>
+  {% endcall %}
+</div>

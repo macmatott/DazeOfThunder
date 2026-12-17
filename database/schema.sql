@@ -145,6 +145,9 @@ create table public.iracing_tracks (
     -- actually drawn on the map shown alongside it. Null for a track
     -- with no map image to count from yet.
     turns int,
+    -- Length of a single lap, in miles, for the Track Details page's
+    -- "Lap Distance" stat. Null for a track with no figure entered yet.
+    lap_distance_mi numeric,
     updated_at timestamptz not null default now()
 );
 
@@ -315,6 +318,22 @@ create table public.event_rsvps (
     unique (event_id, participant_id)
 );
 
+-- One RSVP row per (season, round, participant) for a Formula Tour race —
+-- upserted when a member changes their pick, never accumulated as
+-- history. Keyed on season/round_number rather than FKing to
+-- race_events, because a race_events row only exists once results are
+-- imported (its id comes from the CSV export filename), but RSVPing only
+-- makes sense before that happens.
+create table public.race_rsvps (
+    id uuid primary key default gen_random_uuid(),
+    season int not null,
+    round_number int not null,
+    participant_id uuid not null references public.participants(id) on delete cascade,
+    status text not null check (status in ('going', 'not_going', 'unsure')),
+    updated_at timestamptz not null default now(),
+    unique (season, round_number, participant_id)
+);
+
 -- Race results uploaded for a Team Event, shown on its card. Separate
 -- from race_results (F1-round-linked, feeds sim_points_awarded) —
 -- these are purely informational and only kept for our own registered
@@ -421,6 +440,7 @@ alter table public.constructor_draft_state enable row level security;
 alter table public.scoring_rules enable row level security;
 alter table public.team_events enable row level security;
 alter table public.event_rsvps enable row level security;
+alter table public.race_rsvps enable row level security;
 alter table public.team_event_results enable row level security;
 alter table public.iracing_tracks enable row level security;
 alter table public.youtube_live_notifications enable row level security;
