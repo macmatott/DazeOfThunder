@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}{{ team.name or "Team" }} — Daze of Thunder{% endblock %}
+{% block title %}{{ team.name | short_team_name or "Team" }} — Daze of Thunder{% endblock %}
 {% block main_class %}main--wide{% endblock %}
 {% block content %}
   {% include "_league_banner.html" %}
 
-  <a href="/formula-tour/teams" class="driver-back-link"><span aria-hidden="true">←</span> All Teams</a>
+  <a href="/formula-tour/teams?season={{ season }}" class="driver-back-link"><span aria-hidden="true">←</span> All Teams</a>
 
   <div class="team-hero" style="--team-color: {{ team.color or 'var(--color-surface-raised)' }};">
     {% if team.logo_url %}<img src="{{ team.logo_url }}" alt="" class="team-hero__logo">{% endif %}
     {% if team.car_image_url %}<img src="{{ team.car_image_url }}" alt="" class="team-hero__car">{% endif %}
-    <h1 class="team-hero__name">{{ team.name or "Unnamed Team" }}</h1>
+    <h1 class="team-hero__name">{{ team.name | short_team_name or "Unnamed Team" }}</h1>
     <p class="team-hero__drivers">
       {% for member in team.members %}
-        <a href="/formula-tour/drivers/{{ member.id }}">{{ member.display_name }}</a>
+        <a href="/formula-tour/drivers/{{ member.id }}?season={{ season }}">{{ member.display_name }}</a>
       {% endfor %}
     </p>
   </div>
@@ -22,7 +22,7 @@
     {% for member in team.members %}
       <a
         class="driver-card"
-        href="/formula-tour/drivers/{{ member.id }}"
+        href="/formula-tour/drivers/{{ member.id }}?season={{ season }}"
         style="--team-color: {{ team.color or 'var(--color-surface-raised)' }};"
       >
         <span class="driver-card__photo" style="background-image: url('{{ member.photo_url }}')"></span>

@@ -13,7 +13,13 @@ import time
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.services.auth import refresh_session_deduped
+from app.services.f1_schedule import get_upcoming_races
 from app.services.youtube import is_channel_live
+
+# Mirrors the CURRENT_SEASON constant duplicated across app/routers/*.py —
+# only needed here for the nav's Formula Tour "next race" card, which
+# every page renders regardless of route.
+CURRENT_SEASON = 2027
 
 
 AUTH_SESSION_KEYS = (
@@ -57,6 +63,17 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
         # after a deploy or a Fly.io cold start used to pay a real,
         # possibly-slow API round trip inline).
         request.state.youtube_live = is_channel_live()
+
+        # Nav's Racing dropdown shows the next Formula Tour race next to
+        # its series card — get_upcoming_races is pure in-memory schedule
+        # math (no DB call), so computing it on every request is cheap.
+        # "season" is stamped on here (not part of _format_race's own
+        # dict) so the nav card can link straight to that round's race
+        # preview page without the template needing to know CURRENT_SEASON.
+        upcoming_ft_races = get_upcoming_races(CURRENT_SEASON)
+        request.state.next_ft_race = (
+            {**upcoming_ft_races[0], "season": CURRENT_SEASON} if upcoming_ft_races else None
+        )
 
         # The Supabase access token itself only lives ~1hr — without this,
         # anyone idle (or asleep) longer than that gets silently signed out

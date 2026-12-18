@@ -2,28 +2,54 @@
 {% block title %}Drivers — Daze of Thunder{% endblock %}
 {% block main_class %}main--wide{% endblock %}
 {% block content %}
-  {% include "_league_banner.html" %}
-  <div class="drivers-intro">
-    <h1 class="page-title">League Drivers 2026</h1>
-    <p class="page-subtitle">Find the current Formula Tour drivers for the 2026 season</p>
+  <div class="ft-hero-wrap">
+   <div class="ft-hero-accent"></div>
+   <div class="ft-hero ft-hero--has-bg" style="--row-bg: url('/static/img/formula-tour-drivers-bg.jpg')">
+    <div class="ft-hero__inner">
+    <div class="ft-hero__info">
+      <a href="/series/formula-tour"><img src="/static/img/league-banner.png" alt="Daze of Thunder — Formula Tour" class="ft-hero__banner"></a>
+      <h1 class="ft-hero__title">
+        <span class="ft-hero__title-rule"></span>
+        <span>Drivers</span>
+        <span class="ft-hero__title-rule"></span>
+      </h1>
+      <p class="ft-hero__meta">Find the current Formula Tour drivers for the {{ season }} season</p>
+    </div>
+    </div>
+   </div>
   </div>
+
+  {% if seasons %}
+    <div class="results-toolbar-row">
+      <div class="results-toolbar">
+        <form method="get" class="results-picker-form">
+          <select name="season" class="round-jump" aria-label="Season" onchange="this.form.submit()">
+            {% for s in seasons %}
+              <option value="{{ s }}"{% if s == season %} selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+    </div>
+  {% endif %}
 
   {% if drivers %}
     <div class="driver-card-grid">
       {% for d in drivers %}
         <a
           class="driver-card"
-          href="/formula-tour/drivers/{{ d.id }}"
+          href="/formula-tour/drivers/{{ d.id }}?season={{ season }}"
           style="--team-color: {{ d.team_color or 'var(--color-surface-raised)' }};"
         >
           <span class="driver-card__photo" style="background-image: url('{{ d.photo_url }}')"></span>
+          {% if d.team_logo_url %}<img src="{{ d.team_logo_url }}" alt="" class="driver-card__team-logo">{% endif %}
           {% if d.car_number %}<span class="driver-card__number">{{ d.car_number }}</span>{% endif %}
           <span class="driver-card__body">
             <span class="driver-card__name">
               {% if d.first_name %}<span class="driver-card__first">{{ d.first_name }}</span>{% endif %}
               <span class="driver-card__last">{{ d.last_name }}</span>
             </span>
-            {% if d.team_name %}<span class="driver-card__team">{{ d.team_name }}</span>{% endif %}
+            {% if d.team_name %}<span class="driver-card__team">{{ d.team_name | short_team_name }}</span>{% endif %}
           </span>
         </a>
       {% endfor %}

@@ -38,7 +38,7 @@
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </a>
-        <div class="nav-dropdown__menu nav-dropdown__menu--mega">
+        <div class="nav-dropdown__menu nav-dropdown__menu--mega nav-dropdown__menu--right">
           <div class="nav-dropdown__mega-col">
             <a href="/signups">
               <svg class="nav-dropdown__mega-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -68,10 +68,24 @@
             </a>
           </div>
           <div class="nav-dropdown__mega-col nav-dropdown__mega-col--series">
-            <a href="/series/formula-tour" class="nav-dropdown__series-card">
-              <img src="/static/img/league-banner.png" alt="" class="nav-dropdown__series-logo">
-              <span>Formula Tour</span>
-            </a>
+            <div class="nav-dropdown__series-card">
+              <a href="/series/formula-tour" class="nav-dropdown__series-card-link">
+                <img src="/static/img/league-banner.png" alt="" class="nav-dropdown__series-logo">
+                <span class="nav-dropdown__series-name">Formula<br>Tour</span>
+              </a>
+              {% if request.state.next_ft_race %}
+                <span class="nav-dropdown__series-divider"></span>
+                <a href="/series/formula-tour/results/{{ request.state.next_ft_race.season }}/{{ request.state.next_ft_race.round_number }}" class="nav-dropdown__series-card-link nav-dropdown__series-card-next">
+                  <span class="nav-dropdown__series-next">
+                    <span class="nav-dropdown__series-next-track" title="{{ request.state.next_ft_race.iracing_track or request.state.next_ft_race.circuit_name }}">{{ request.state.next_ft_race.track_short_name }}</span>
+                    <span class="nav-dropdown__series-next-round">Round {{ request.state.next_ft_race.round_number }}</span>
+                  </span>
+                  <svg class="nav-dropdown__series-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 6 15 12 9 18"></polyline>
+                  </svg>
+                </a>
+              {% endif %}
+            </div>
           </div>
         </div>
       </div>

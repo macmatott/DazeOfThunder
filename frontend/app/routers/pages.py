@@ -7,7 +7,17 @@ from fastapi.templating import Jinja2Templates
 from postgrest.exceptions import APIError
 
 from app.services.constructor_draft import get_pairs
-from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown, get_season_id
+from app.services.draft import (
+    CONSTRUCTOR_LOGOS,
+    LEAGUE_TIMEZONE,
+    car_image_url_for_team,
+    color_for_team,
+    compute_draft_countdown,
+    get_season_id,
+    logo_url_for_team,
+    secondary_color_for_team,
+    short_team_name,
+)
 from app.services.f1_schedule import (
     compute_season_award_tallies,
     compute_track_records,
@@ -51,6 +61,7 @@ from app.services.team_events import list_upcoming_events
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["short_team_name"] = short_team_name
 
 CURRENT_SEASON = 2027
 
@@ -514,8 +525,9 @@ def _split_display_name(display_name: str) -> tuple[str, str]:
 
 
 @router.get("/formula-tour/drivers")
-def ft_drivers(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
+def ft_drivers(request: Request, season: int | None = None):
+    seasons, selected_season = _resolve_active_season(season)
+    season_id = get_season_id(selected_season)
     teams = get_pairs(season_id) if season_id else []
     drivers = []
     for team in teams:
@@ -533,12 +545,15 @@ def ft_drivers(request: Request):
                     "photo_url": participant_photo_url(member["display_name"]),
                 }
             )
-    return templates.TemplateResponse(request, "ft_drivers.html", {"drivers": drivers})
+    return templates.TemplateResponse(
+        request, "ft_drivers.html", {"drivers": drivers, "season": selected_season, "seasons": seasons}
+    )
 
 
 @router.get("/formula-tour/drivers/{participant_id}")
-def ft_driver_detail(request: Request, participant_id: str):
-    season_id = get_season_id(str(CURRENT_SEASON))
+def ft_driver_detail(request: Request, participant_id: str, season: int | None = None):
+    seasons, selected_season = _resolve_active_season(season)
+    season_id = get_season_id(selected_season)
     teams = get_pairs(season_id) if season_id else []
     driver = None
     team = None
@@ -559,7 +574,7 @@ def ft_driver_detail(request: Request, participant_id: str):
         request,
         "ft_driver_detail.html",
         {
-            "season": CURRENT_SEASON,
+            "season": selected_season,
             "driver": driver,
             "first_name": first_name,
             "last_name": last_name,
@@ -572,8 +587,9 @@ def ft_driver_detail(request: Request, participant_id: str):
 
 
 @router.get("/formula-tour/teams")
-def ft_teams(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
+def ft_teams(request: Request, season: int | None = None):
+    seasons, selected_season = _resolve_active_season(season)
+    season_id = get_season_id(selected_season)
     teams = get_pairs(season_id) if season_id else []
     for team in teams:
         for member in team["members"]:
@@ -581,12 +597,37 @@ def ft_teams(request: Request):
             member["first_name"] = first_name
             member["last_name"] = last_name
             member["photo_url"] = participant_photo_url(member["display_name"])
-    return templates.TemplateResponse(request, "ft_teams.html", {"season": CURRENT_SEASON, "teams": teams})
+
+    # No Constructors draft yet this season (teams rows only exist once
+    # pairing happens) — fall back to the full real-world grid so the
+    # page shows what teams there are to draft into, each with no
+    # members, rather than a blank "come back later" state.
+    draft_pending = not teams
+    if draft_pending:
+        teams = [
+            {
+                "id": None,
+                "name": name,
+                "logo_url": logo_url_for_team(name),
+                "car_image_url": car_image_url_for_team(name),
+                "color": color_for_team(name),
+                "secondary_color": secondary_color_for_team(name),
+                "members": [],
+            }
+            for name in CONSTRUCTOR_LOGOS
+        ]
+
+    return templates.TemplateResponse(
+        request,
+        "ft_teams.html",
+        {"season": selected_season, "seasons": seasons, "teams": teams, "draft_pending": draft_pending},
+    )
 
 
 @router.get("/formula-tour/teams/{team_id}")
-def ft_team_detail(request: Request, team_id: str):
-    season_id = get_season_id(str(CURRENT_SEASON))
+def ft_team_detail(request: Request, team_id: str, season: int | None = None):
+    seasons, selected_season = _resolve_active_season(season)
+    season_id = get_season_id(selected_season)
     teams = get_pairs(season_id) if season_id else []
     team = next((t for t in teams if t["id"] == team_id), None)
     if not team:
@@ -602,7 +643,7 @@ def ft_team_detail(request: Request, team_id: str):
         request,
         "ft_team_detail.html",
         {
-            "season": CURRENT_SEASON,
+            "season": selected_season,
             "team": team,
             "stats": get_team_sim_stats(team, season_id),
             "career_stats": get_team_career_sim_stats(team["name"]),

@@ -364,6 +364,57 @@ IRACING_TRACK_BY_ROUND: dict[str, dict[int, str]] = {
     },
 }
 
+# Short, recognizable nicknames for IRACING_TRACK_BY_ROUND's full venue
+# names — keyed by the venue name only, with any " — <layout>" suffix
+# (e.g. "— Grand Prix", "— Full Course") already stripped by
+# track_short_name below. Used anywhere the full iRacing track string is
+# too long to display (e.g. the nav's next-race card) — a venue missing
+# here just falls back to its own (stripped) name as-is.
+TRACK_SHORT_NAME = {
+    "Phillip Island Circuit": "Phillip Island",
+    "Okayama International Circuit": "Okayama",
+    "Suzuka International Racing Course": "Suzuka",
+    "Suzuka Circuit": "Suzuka",
+    "Miami International Autodrome": "Miami",
+    "Circuit Gilles Villeneuve": "Montreal",
+    "Adelaide Street Circuit": "Adelaide",
+    "Circuit de Barcelona-Catalunya": "Barcelona",
+    "Circuit de Barcelona Catalunya": "Barcelona",
+    "Silverstone Circuit": "Silverstone",
+    "Circuit de Spa-Francorchamps": "Spa-Francorchamps",
+    "Circuit Park Zandvoort": "Zandvoort",
+    "Autodromo Nazionale Monza": "Monza",
+    "Tsukuba Circuit": "Tsukuba",
+    "Summit Point Raceway": "Summit Point",
+    "Motorsport Arena Oschersleben": "Oschersleben",
+    "Virginia International Raceway": "VIR",
+    "Circuit of the Americas": "COTA",
+    "Autódromo Hermanos Rodríguez": "Mexico City",
+    "Autódromo José Carlos Pace": "Interlagos",
+    "Daytona International Speedway": "Daytona",
+    "Lime Rock Park": "Lime Rock",
+    "Worldwide Technology Raceway (Gateway)": "Gateway",
+    "Hockenheimring Baden-Württemberg": "Hockenheim",
+    "Long Beach Street Circuit": "Long Beach",
+    "Watkins Glen International": "Watkins Glen",
+    "Qualcomm Circuit (Naval Base Coronado)": "Coronado",
+    "Algarve International Circuit": "Algarve",
+    "Autodromo Internazionale Enzo e Dino Ferrari": "Imola",
+}
+
+
+def track_short_name(iracing_track: str | None) -> str | None:
+    """"Autodromo Nazionale Monza — Grand Prix" -> "Monza" — strips the
+    layout suffix iRacing track strings carry (everything from the first
+    " — " on) and maps the remaining venue name to a short nickname via
+    TRACK_SHORT_NAME, falling back to the stripped name itself for any
+    venue not in that dict."""
+    if not iracing_track:
+        return iracing_track
+    base_name = iracing_track.split(" — ", 1)[0]
+    return TRACK_SHORT_NAME.get(base_name, base_name)
+
+
 def _get_paid_track_names() -> set[str]:
     """Track names (not round-keyed) confirmed as paid iRacing DLC, from
     the iracing_tracks table — kept by track identity rather than round
@@ -589,6 +640,7 @@ def _format_race(season_name: str, race: dict, race_dt: datetime) -> dict:
         "race_date": f"{race_dt:%b} {race_dt.day}, {race_dt:%Y}",
         "race_date_iso": f"{race_dt:%Y-%m-%d}",
         "iracing_track": iracing_track,
+        "track_short_name": track_short_name(iracing_track) or circuit["circuitName"],
         "track_image_url": track_image_url(iracing_track),
         "track_background_url": track_background_url(iracing_track),
         "track_background_sharp_url": track_background_sharp_url(iracing_track),

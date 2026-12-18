@@ -558,8 +558,6 @@ button:focus-visible,
 .nav-dropdown__mega-col--series .nav-dropdown__series-card {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
   border-radius: 6px;
   background: var(--color-surface);
   color: var(--color-text);
@@ -567,17 +565,80 @@ button:focus-visible,
   white-space: nowrap;
 }
 
-.nav-dropdown__mega-col--series .nav-dropdown__series-card:hover,
-.nav-dropdown__mega-col--series .nav-dropdown__series-card:focus-visible {
+/* The card is split into two independent links — logo/name on the left
+   (-> series landing page) and track/round on the right (-> that
+   round's race preview) — each highlighting on its own hover/focus
+   rather than the whole card acting as one link. */
+.nav-dropdown__series-card-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 2px solid transparent;
+  color: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-dropdown__series-card-link:hover,
+.nav-dropdown__series-card-link:focus-visible {
   background: var(--color-surface-raised);
+  border-bottom-color: var(--color-accent);
   text-decoration: none;
+}
+
+.nav-dropdown__series-card > .nav-dropdown__series-card-link:first-child {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+.nav-dropdown__series-card-next {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.nav-dropdown__series-name {
+  line-height: 1.2;
+}
+
+.nav-dropdown__series-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 0 var(--space-1);
+  background: var(--color-rule);
+}
+
+.nav-dropdown__series-next {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 11rem;
+  line-height: 1.3;
+}
+
+.nav-dropdown__series-next-track {
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-dropdown__series-next-round {
+  color: var(--color-text-dim);
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
+.nav-dropdown__series-chevron {
+  flex-shrink: 0;
+  margin-left: var(--space-2);
+  color: var(--color-text-dim);
 }
 
 /* logo.png is a wide, short lockup (not square) — a fixed height with
    width: auto (same idea as .topbar__brand-logo) lets it render at
    full size instead of shrinking to fit inside a square box. */
 .nav-dropdown__series-logo {
-  height: 44px;
+  height: 38px;
   width: auto;
   flex-shrink: 0;
 }
@@ -2692,6 +2753,19 @@ a.race-card:focus-visible {
   background-repeat: no-repeat;
 }
 
+.driver-card__team-logo {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border-radius: 50%;
+  background: rgba(10, 12, 18, 0.35);
+  object-fit: contain;
+}
+
 .driver-card__number {
   position: absolute;
   left: var(--space-4);
@@ -2969,19 +3043,20 @@ a.race-card:focus-visible {
    into) with the team name, a circular logo badge, both members' mini
    headshots + names, and a side-view car render bleeding across the
    card's bottom edge. */
+/* Flexbox (not grid) on purpose — justify-content: center means a
+   leftover last row of 1 or 2 cards centers itself automatically,
+   without a separate nth-child rule for every possible remainder. */
 .team-card-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }
 
-/* An odd team out — last card, no partner — centers under the two
-   columns above it instead of hugging the left edge. */
-.team-card-grid > .team-card:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-  width: calc(50% - (var(--space-4) / 2));
-  margin: 0 auto;
+.team-card-grid > .team-card {
+  flex: 0 1 calc((100% - (2 * var(--space-4))) / 3);
+  max-width: calc((100% - (2 * var(--space-4))) / 3);
 }
 
 .team-card {
@@ -3002,6 +3077,18 @@ a.race-card:focus-visible {
   transform: scale(1.02);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   text-decoration: none;
+}
+
+/* No team_id to link to yet (the season's Constructors draft hasn't
+   happened) — same card, but inert: no hover lift, default cursor. */
+.team-card--pending {
+  cursor: default;
+}
+
+.team-card--pending:hover,
+.team-card--pending:focus-visible {
+  transform: none;
+  box-shadow: none;
 }
 
 .team-card__car {
@@ -3037,9 +3124,9 @@ a.race-card:focus-visible {
 }
 
 .team-card__logo {
-  width: 44px;
-  height: 44px;
-  padding: 8px;
+  width: 64px;
+  height: 64px;
+  padding: 10px;
   border-radius: 50%;
   background: rgba(10, 12, 18, 0.35);
   object-fit: contain;
@@ -3066,6 +3153,11 @@ a.race-card:focus-visible {
 .team-card__driver-name {
   color: #fff;
   font-size: 0.78rem;
+}
+
+.team-card__driver-name--pending {
+  color: var(--color-text-dim);
+  font-style: italic;
 }
 
 /* ── Utility ─────────────────────────────────────────────── */
@@ -5634,15 +5726,11 @@ button.race-rsvp-group.race-rsvp-group--active {
     grid-template-columns: 1fr;
   }
 
-  /* Critical: 2 team cards side by side has no room left on a phone —
+  /* Critical: 3 team cards side by side has no room left on a phone —
      stack them instead. */
-  .team-card-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .team-card-grid > .team-card:last-child:nth-child(odd) {
-    width: auto;
-    margin: 0;
+  .team-card-grid > .team-card {
+    flex: 1 1 100%;
+    max-width: 100%;
   }
 
   /* A 3-person team's Drivers section has no room for 3 even columns

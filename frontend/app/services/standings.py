@@ -38,6 +38,12 @@ TAB_EMPTY_COPY = {
     "constructors": "Teams haven't been paired yet — check back once the Constructor draft happens.",
 }
 
+# Seasons the league wrapped up early by admin decision (not by racing
+# every round on the calendar) — their final leader still gets credited
+# with the championship in the career stats below, same as any other
+# concluded season. 2026 ended after round 11 of 23.
+MANUALLY_CONCLUDED_SEASONS = {"2026"}
+
 # The 12 sim rounds making up this currently-running half-season. Round
 # 12 was this league's actual first sim race (the league started mid-
 # season on the F1 calendar — rounds 1-11 were never raced), running
@@ -662,11 +668,13 @@ def get_participant_career_sim_stats(participant_id: str) -> dict:
     season's results exist. "championships" counts seasons this
     participant led the Drivers' Championship (get_sim_only_standings)
     outright at the *final* standings — our equivalent of the real
-    page's World Championships. There's no explicit "season concluded"
-    flag, so this treats every season except the newest (by year) as
-    finished — the newest is always the one currently being raced, so
-    crowning its current leader here would claim a title before the
-    season's actually over."""
+    page's World Championships. There's no per-season "concluded" flag
+    in the database, so this treats every season except the newest (by
+    year) as finished — the newest is always the one currently being
+    raced, so crowning its current leader here would claim a title
+    before the season's actually over — except for MANUALLY_CONCLUDED_SEASONS,
+    which the league ended early by admin decision rather than by racing
+    out the calendar."""
     seasons_with_sim = list_seasons_with_sim_results()
     latest_season = max(seasons_with_sim, key=int) if seasons_with_sim else None
 
@@ -684,7 +692,7 @@ def get_participant_career_sim_stats(participant_id: str) -> dict:
         for i, row in enumerate(standings):
             if row["participant_id"] == participant_id:
                 career_points += row["points"]
-                if i == 0 and season_name != latest_season:
+                if i == 0 and (season_name != latest_season or season_name in MANUALLY_CONCLUDED_SEASONS):
                     championships += 1
                 break
 
@@ -762,8 +770,9 @@ def get_team_career_sim_stats(team_name: str) -> dict:
     same way the team's logo/colors are (see CONSTRUCTOR_LOGOS), since a
     season's draft can pair different people under the same team name.
     "championships" counts every *concluded* season (every season except
-    the newest, by year — see get_participant_career_sim_stats for why)
-    this team name topped the Constructors' standings outright."""
+    the newest, by year, plus MANUALLY_CONCLUDED_SEASONS — see
+    get_participant_career_sim_stats for why) this team name topped the
+    Constructors' standings outright."""
     seasons_with_sim = list_seasons_with_sim_results()
     latest_season = max(seasons_with_sim, key=int) if seasons_with_sim else None
 
@@ -784,7 +793,7 @@ def get_team_career_sim_stats(team_name: str) -> dict:
         for i, row in enumerate(get_constructor_standings(season_id)):
             if row["id"] == pair["id"]:
                 career_points += row["points"]
-                if i == 0 and season_name != latest_season:
+                if i == 0 and (season_name != latest_season or season_name in MANUALLY_CONCLUDED_SEASONS):
                     championships += 1
                 break
 

@@ -34,9 +34,9 @@ PICK_TIMER_SECONDS = 30
 # logo filename under app/static/img/constructors/.
 CONSTRUCTOR_LOGOS = {
     "Alpine F1 Team": "2026alpinelogo.svg",
-    "Aston Martin": "2026astonmartinlogo.svg",
-    "Audi": "2026audilogo.svg",
-    "Cadillac F1 Team": "2026cadillaclogo.svg",
+    "Aston Martin": "2026astonmartinlogowhite.svg",
+    "Audi": "2026audilogowhite.svg",
+    "Cadillac F1 Team": "2026cadillaclogowhite.svg",
     "Ferrari": "2026ferrarilogo.svg",
     "Haas F1 Team": "2026haaslogo.svg",
     "McLaren": "2026mclarenlogo.svg",
@@ -52,14 +52,39 @@ def logo_url_for_team(team_name: str) -> str | None:
     return f"/static/img/constructors/{filename}" if filename else None
 
 
+# The official entrant name (CONSTRUCTOR_LOGOS' keys) is what driver
+# matching, draft option lists, and stats lookups key off of, so it can't
+# just be shortened there — but a few entrants' official name carries a
+# "F1 Team" suffix that reads awkwardly as a page heading. This is a
+# display-only override for those, used via the short_team_name Jinja
+# filter (registered in app/routers/pages.py) rather than touched at the
+# data layer.
+CONSTRUCTOR_SHORT_NAMES = {
+    "Alpine F1 Team": "Alpine",
+    "Cadillac F1 Team": "Cadillac",
+}
+
+
+def short_team_name(team_name: str | None) -> str | None:
+    if not team_name:
+        return team_name
+    return CONSTRUCTOR_SHORT_NAMES.get(team_name, team_name)
+
+
 # team_name -> side-view car render filename under
 # app/static/img/constructors/cars/, for the Teams page cards.
 CONSTRUCTOR_CARS = {
-    "Ferrari": "ferrari.png",
-    "McLaren": "mclaren.png",
-    "Mercedes": "mercedes.png",
-    "Racing Bulls": "racing-bulls.png",
-    "Red Bull Racing": "red-bull-racing.png",
+    "Alpine F1 Team": "2026alpinecarright.avif",
+    "Aston Martin": "2026astonmartincarright.avif",
+    "Audi": "2026audicarright.avif",
+    "Cadillac F1 Team": "2026cadillaccarright.avif",
+    "Ferrari": "2026ferraricarright.avif",
+    "Haas F1 Team": "2026haascarright.avif",
+    "McLaren": "2026mclarencarright.avif",
+    "Mercedes": "2026mercedescarright.avif",
+    "Racing Bulls": "2026racingbullscarright.avif",
+    "Red Bull Racing": "2026redbullracingcarright.avif",
+    "Williams": "2026williamscarright.avif",
 }
 
 
