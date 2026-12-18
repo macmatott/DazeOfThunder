@@ -150,6 +150,12 @@ def formula_tour_how_it_works(request: Request):
     return templates.TemplateResponse(request, "ft_how_it_works.html", {})
 
 
+@router.get("/signups")
+def signups(request: Request):
+    # Placeholder — linked from the nav's Racing dropdown, content TBD.
+    return templates.TemplateResponse(request, "signups.html", {})
+
+
 @router.get("/series/formula-tour")
 def ft_landing(request: Request, season: int | None = None):
     seasons, selected_season = _resolve_active_season(season)

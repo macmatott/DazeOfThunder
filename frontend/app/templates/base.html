@@ -19,32 +19,60 @@
       </a>
     </div>
     <nav class="topbar__nav">
-      <a href="/schedule" class="nav-btn nav-btn--blue">
+      <span class="nav-btn nav-btn--inert" aria-disabled="true">
         <svg class="nav-btn__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
-          <line x1="4" y1="22" x2="4" y2="15"></line>
+          <path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"></path>
+          <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"></path>
+          <path d="M12 13v3M9 20h6M9.5 20 10 17.5h4l.5 2.5"></path>
         </svg>
-        Team Events
-      </a>
+        League
+      </span>
       <div class="nav-dropdown">
         <a href="#" class="nav-dropdown__trigger nav-btn nav-btn--gold">
           <svg class="nav-btn__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"></path>
-            <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"></path>
-            <path d="M12 13v3M9 20h6M9.5 20 10 17.5h4l.5 2.5"></path>
+            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+            <line x1="4" y1="22" x2="4" y2="15"></line>
           </svg>
-          Formula Tour
+          Racing
           <svg class="nav-btn__caret" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6 9 12 15 18 9"></polyline>
           </svg>
         </a>
-        <div class="nav-dropdown__menu">
-          <a href="/formula-tour/how-it-works">How It Works</a>
-          <a href="/series/formula-tour">Schedule</a>
-          <a href="/formula-tour/car-numbers">Car Numbers</a>
-          <a href="/series/formula-tour#standings">Standings</a>
-          <a href="/formula-tour/drivers">Drivers</a>
-          <a href="/formula-tour/teams">Teams</a>
+        <div class="nav-dropdown__menu nav-dropdown__menu--mega">
+          <div class="nav-dropdown__mega-col">
+            <a href="/signups">
+              <svg class="nav-dropdown__mega-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="6" y="4" width="12" height="17" rx="2"></rect>
+                <path d="M9 3.5h6v2H9z"></path>
+                <path d="m9 13 2 2 4-4"></path>
+              </svg>
+              Signups
+            </a>
+            <a href="/formula-tour/car-numbers">
+              <svg class="nav-dropdown__mega-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="9" x2="19" y2="9"></line>
+                <line x1="5" y1="15" x2="19" y2="15"></line>
+                <line x1="9" y1="4" x2="7" y2="20"></line>
+                <line x1="17" y1="4" x2="15" y2="20"></line>
+              </svg>
+              Car Numbers
+            </a>
+            <a href="/schedule">
+              <svg class="nav-dropdown__mega-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="8" r="3"></circle>
+                <path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"></path>
+                <circle cx="17" cy="8" r="2.5"></circle>
+                <path d="M15.5 15.2c2.6.4 4.5 2.1 4.5 4.8"></path>
+              </svg>
+              Teams
+            </a>
+          </div>
+          <div class="nav-dropdown__mega-col nav-dropdown__mega-col--series">
+            <a href="/series/formula-tour" class="nav-dropdown__series-card">
+              <img src="/static/img/league-banner.png" alt="" class="nav-dropdown__series-logo">
+              <span>Formula Tour</span>
+            </a>
+          </div>
         </div>
       </div>
       <a href="https://discord.gg/CwwHyss54R" target="_blank" rel="noopener noreferrer" class="nav-btn nav-btn--discord" aria-label="Join our Discord server">

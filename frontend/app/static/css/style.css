@@ -285,6 +285,23 @@ button:focus-visible,
   box-shadow: 0 0 14px rgba(217, 99, 74, 0.6);
 }
 
+/* "League" is a placeholder for now — a plain inert label (a <span>,
+   not a link or dropdown trigger), so it doesn't imply there's
+   anything to click yet. Overrides the hover glow every other nav-btn
+   gets, on purpose. */
+.nav-btn--inert {
+  cursor: default;
+  color: var(--color-text-dim);
+  border-color: var(--color-rule);
+}
+
+.nav-btn--inert:hover {
+  background: none;
+  border-color: var(--color-rule);
+  color: var(--color-text-dim);
+  box-shadow: none;
+}
+
 .nav-btn--youtube {
   border-color: #ff0000;
   color: #ff0000;
@@ -503,9 +520,71 @@ button:focus-visible,
   right: 0;
 }
 
+/* Racing dropdown's two-column "mega menu" — left column is a plain
+   link list, right column is one card per racing series. Only Formula
+   Tour exists today, but this is built to host more as the
+   /series/<slug> namespace (see pages.py) grows. */
+.nav-dropdown__menu--mega {
+  flex-direction: row;
+  padding: 0;
+  min-width: 360px;
+}
+
+.nav-dropdown__mega-col {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0;
+}
+
+.nav-dropdown__mega-col + .nav-dropdown__mega-col {
+  border-left: 1px solid var(--color-rule);
+}
+
+.nav-dropdown__mega-col .nav-dropdown__mega-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.nav-dropdown__menu--mega .nav-dropdown__mega-col a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nav-dropdown__mega-col--series {
+  padding: var(--space-3);
+}
+
+.nav-dropdown__mega-col--series .nav-dropdown__series-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nav-dropdown__mega-col--series .nav-dropdown__series-card:hover,
+.nav-dropdown__mega-col--series .nav-dropdown__series-card:focus-visible {
+  background: var(--color-surface-raised);
+  text-decoration: none;
+}
+
+/* logo.png is a wide, short lockup (not square) — a fixed height with
+   width: auto (same idea as .topbar__brand-logo) lets it render at
+   full size instead of shrinking to fit inside a square box. */
+.nav-dropdown__series-logo {
+  height: 44px;
+  width: auto;
+  flex-shrink: 0;
+}
+
 .nav-dropdown__menu a {
   padding: var(--space-2) var(--space-3);
-  color: var(--color-text-dim);
+  color: var(--color-text);
   white-space: nowrap;
 }
 
@@ -3456,12 +3535,14 @@ a.race-card:focus-visible {
 }
 
 /* Brighter column headers than the plain .session-results-table th
-   default (also used, unchanged, by the Race/Qualifying Results
-   tables) — scoped to this table specifically via its own class rather
-   than changing that shared rule. Doubled up with .session-results-table
-   itself (not just .drivers-championship-table th alone) so this wins
-   on specificity regardless of the two rules' order in the file. */
-.session-results-table.drivers-championship-table th {
+   default (left dim for whichever table doesn't get one of these extra
+   classes, e.g. Qualifying Results) — scoped per table via its own
+   class rather than changing that shared rule. Doubled up with
+   .session-results-table itself (not just the extra class alone) so
+   this wins on specificity regardless of the two rules' order in the
+   file. */
+.session-results-table.drivers-championship-table th,
+.session-results-table.race-results-table th {
   color: var(--color-text);
   font-weight: 700;
 }
@@ -3960,7 +4041,8 @@ a.race-card:focus-visible {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-text-dim);
+  color: var(--color-text);
+  font-weight: 700;
   margin-bottom: var(--space-1);
 }
 
@@ -5378,7 +5460,8 @@ button.race-rsvp-group.race-rsvp-group--active {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-text-dim);
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .race-rsvp-group__name {
@@ -5393,7 +5476,7 @@ button.race-rsvp-group.race-rsvp-group--active {
   align-items: center;
   justify-content: center;
   font-size: 0.85rem;
-  color: var(--color-text-dim);
+  color: var(--color-text);
   text-align: center;
 }
 
