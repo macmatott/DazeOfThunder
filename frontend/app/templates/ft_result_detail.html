@@ -11,7 +11,7 @@
     <div class="ft-hero ft-hero--results{% if track_bg %} ft-hero--has-bg{% endif %}"{% if track_bg %} style="--row-bg: url('{{ track_bg }}')"{% endif %}>
       <div class="ft-hero__center">
         <div class="ft-hero__badges">
-          <img src="/static/img/league-banner.png" alt="Daze of Thunder" class="ft-hero__badge">
+          <a href="/series/formula-tour"><img src="/static/img/league-banner.png" alt="Daze of Thunder" class="ft-hero__badge"></a>
           {% if race.track_image_url %}
             <div class="ft-hero__badges-divider"></div>
             <img src="{{ race.track_image_url }}" alt="" class="ft-hero__badge">
