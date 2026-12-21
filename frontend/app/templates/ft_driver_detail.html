@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import position_change_cell, incident_value %}
 {% block title %}{{ driver.display_name }} — Daze of Thunder{% endblock %}
 {% block main_class %}main--wide{% endblock %}
 {% block content %}
@@ -103,4 +104,90 @@
       </div>
     </div>
   </div>
+
+  {% if race_history %}
+    <div class="race-results-cell" id="race-history">
+      <h2 class="race-box-heading race-box-heading--teal">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>
+        {{ season }} Race History
+      </h2>
+      <div class="tower">
+        <div class="race-row-results__scroll">
+          <table class="session-results-table">
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>Track</th>
+                <th>Grid</th>
+                <th>Finish</th>
+                <th>+/-</th>
+                <th>Inc</th>
+                <th>Pts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in race_history %}
+                <tr>
+                  <td class="session-results-table__num">
+                    <a href="/series/formula-tour/results/{{ season }}/{{ r.round_number }}">R{{ r.round_number }}</a>
+                  </td>
+                  <td>{{ r.track }}</td>
+                  <td class="session-results-table__num">{{ "P" ~ r.start_position if r.start_position is not none else "—" }}</td>
+                  <td class="session-results-table__num{% if r.is_fastest_lap %} session-results-table__fastest-lap{% endif %}">
+                    {% if r.is_fastest_lap %}<svg class="fastest-lap-icon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>{% endif %}
+                    {{ "P" ~ r.position if r.position is not none else (r.status or "—") }}
+                  </td>
+                  <td class="session-results-table__num">{{ position_change_cell(r.start_position, r.position) }}</td>
+                  <td class="session-results-table__num">{{ incident_value(r.incidents) }}</td>
+                  <td class="session-results-table__num">{{ (r.points | round) | int if r.points is not none else "—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="standings-chart-card">
+        <p class="section-label chart-title" id="driver-points-chart-title">Points by Round</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="driver-points-chart"></canvas>
+        </div>
+        {# Same legend/metric-toggle markup the landing page's Drivers'
+           chart uses (see ft_landing.html + championship_points_chart.js)
+           minus the Top 10/All driver filter, which doesn't apply to a
+           single-driver series — the script no-ops cleanly when that
+           group isn't present. #}
+        <div class="chart-legend-bar" id="driver-points-chart-legend-bar">
+          <button type="button" class="chart-legend-scroll-btn chart-legend-scroll-btn--left" aria-label="Scroll legend left" hidden>&lsaquo;</button>
+          <div class="chart-legend-scroll">
+            <ul class="chart-legend-list"></ul>
+          </div>
+          <button type="button" class="chart-legend-scroll-btn chart-legend-scroll-btn--right" aria-label="Scroll legend right" hidden>&rsaquo;</button>
+          <div class="chart-metric-filter" role="group" aria-label="Chart metric">
+            <button type="button" class="chart-metric-btn chart-metric-btn--points chart-metric-btn--active" data-metric="points">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7-5.4-4.7 7.1-.6L12 2.5z"/></svg>
+              Points
+            </button>
+            <button type="button" class="chart-metric-btn chart-metric-btn--start" data-metric="start">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 21V4" stroke-linecap="round"/><path d="M5 4h13l-3 3.5L18 11H5" stroke-linejoin="round"/></svg>
+              Start
+            </button>
+            <button type="button" class="chart-metric-btn chart-metric-btn--finish" data-metric="finish">
+              <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 21V3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/><rect x="5" y="4" width="4" height="4" fill="currentColor"/><rect x="13" y="4" width="4" height="4" fill="currentColor"/><rect x="9" y="8" width="4" height="4" fill="currentColor"/><rect x="5" y="12" width="4" height="4" fill="currentColor"/><rect x="13" y="12" width="4" height="4" fill="currentColor"/></svg>
+              Finish
+            </button>
+            <button type="button" class="chart-metric-btn chart-metric-btn--incidents" data-metric="incidents">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3 2 20h20L12 3z" stroke-linejoin="round"/><path d="M12 10v4" stroke-linecap="round"/><path d="M12 17h.01" stroke-linecap="round"/></svg>
+              Incidents
+            </button>
+          </div>
+        </div>
+        <script type="application/json" id="driver-points-chart-data">{{ {"rounds": race_history | map(attribute="round_number") | list, "series": driver_points_chart} | tojson }}</script>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="https://unpkg.com/chart.js@4.4.4/dist/chart.umd.js"></script>
+  <script src="/static/js/championship_points_chart.js"></script>
 {% endblock %}

@@ -659,6 +659,52 @@ def get_participant_sim_stats(participant_id: str, season_id: str | None) -> dic
     }
 
 
+def get_participant_race_history(participant_id: str, season_id: str | None) -> list[dict]:
+    """One season's round-by-round Sim Racing record for one participant,
+    oldest round first — powers the Driver detail page's race history
+    table and points-by-round chart. Rounds the participant didn't enter
+    are omitted entirely rather than shown as a blank row. `points` is
+    that round's raw site-scoring award (sim_points_awarded); `standings_points`
+    is the cumulative best-9-of-12 blended total through that round —
+    identical to what the Drivers' Championship table would show for
+    this round via its own "Change Round" picker (get_sim_standings_timeline).
+    These two numbers diverge once the half-season drop rule starts
+    discarding a result, which is expected, not a bug."""
+    if not season_id:
+        return []
+
+    session_details = get_sim_session_details_by_round(season_id)
+    entries = []
+    for round_number, detail in session_details.items():
+        row = next((r for r in detail["results"] if r["participant_id"] == participant_id), None)
+        if not row:
+            continue
+        entries.append(
+            {
+                "round_number": round_number,
+                "track": detail["track"],
+                "position": row["position"],
+                "start_position": row["start_position"],
+                "status": row["status"],
+                "incidents": row["incidents"],
+                "is_fastest_lap": row["is_fastest_lap"],
+                "points": row["awarded_points"],
+            }
+        )
+    entries.sort(key=lambda e: e["round_number"])
+
+    round_numbers = [e["round_number"] for e in entries]
+    timeline = get_sim_standings_timeline(season_id, round_numbers)
+    for e in entries:
+        standing_row = next(
+            (r for r in timeline.get(e["round_number"], []) if r["participant_id"] == participant_id),
+            None,
+        )
+        e["standings_points"] = standing_row["points"] if standing_row else None
+
+    return entries
+
+
 def get_participant_career_sim_stats(participant_id: str) -> dict:
     """All-time Sim Racing record for one participant, summed across
     every season with real sim results (see list_seasons_with_sim_results)

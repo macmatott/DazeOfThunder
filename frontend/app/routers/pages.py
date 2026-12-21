@@ -50,6 +50,7 @@ from app.services.standings import (
     get_constructor_standings_through_round,
     get_constructor_standings_timeline,
     get_participant_career_sim_stats,
+    get_participant_race_history,
     get_participant_sim_stats,
     get_sim_only_standings,
     get_sim_standings_through_round,
@@ -570,6 +571,28 @@ def ft_driver_detail(request: Request, participant_id: str, season: int | None =
 
     first_name, last_name = _split_display_name(driver["display_name"])
 
+    # Race History table + its Points by Round chart (see ft_driver_detail.html)
+    # — chart reuses championship_points_chart.js as-is, so its data has to
+    # match the shape that script expects: {rounds: [...], series: [{...}]},
+    # one series per driver (just one here) with parallel points/start/
+    # finish/incidents arrays, same idiom as the landing page's Drivers'
+    # Championship chart.
+    race_history = get_participant_race_history(participant_id, season_id)
+    driver_points_chart = (
+        [
+            {
+                "display_name": driver["display_name"],
+                "car_number": driver.get("car_number"),
+                "points": [e["standings_points"] for e in race_history],
+                "start": [e["start_position"] for e in race_history],
+                "finish": [e["position"] for e in race_history],
+                "incidents": [e["incidents"] for e in race_history],
+            }
+        ]
+        if race_history
+        else []
+    )
+
     return templates.TemplateResponse(
         request,
         "ft_driver_detail.html",
@@ -582,6 +605,8 @@ def ft_driver_detail(request: Request, participant_id: str, season: int | None =
             "photo_url": participant_photo_url(driver["display_name"]),
             "stats": get_participant_sim_stats(participant_id, season_id),
             "career_stats": get_participant_career_sim_stats(participant_id),
+            "race_history": race_history,
+            "driver_points_chart": driver_points_chart,
         },
     )
 
