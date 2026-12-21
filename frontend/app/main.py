@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.middleware import CurrentUserMiddleware
-from app.routers import admin, auth, draft, internal, pages, partials, team_events
+from app.routers import admin, auth, draft, internal, pages, partials, team_events, webhooks
 
 app = FastAPI(title="Daze of Thunder — Formula Tour")
 
@@ -51,3 +51,4 @@ app.include_router(internal.router)
 app.include_router(pages.router)
 app.include_router(partials.router)
 app.include_router(team_events.router)
+app.include_router(webhooks.router)
