@@ -1,11 +1,23 @@
 {% extends "base.html" %}
 {% from "_macros.html" import medal_row %}
 {% block title %}Scoring — Daze of Thunder{% endblock %}
+{% block main_class %}main--wide{% endblock %}
 {% block content %}
-  {% include "_league_banner.html" %}
-  <div class="scoring-intro">
-    <h1 class="page-title">Scoring</h1>
-    <p class="page-subtitle">Full point structure for Sim Racing</p>
+  <div class="ft-hero-wrap">
+   <div class="ft-hero-accent"></div>
+   <div class="ft-hero ft-hero--has-bg" style="--row-bg: url('/static/img/formula-tour-scoring-bg.avif'); --row-bg-pos: center 20%">
+    <div class="ft-hero__inner">
+    <div class="ft-hero__info">
+      <a href="/series/formula-tour"><img src="/static/img/league-banner.png" alt="Daze of Thunder — Formula Tour" class="ft-hero__banner"></a>
+      <h1 class="ft-hero__title">
+        <span class="ft-hero__title-rule"></span>
+        <span>Scoring</span>
+        <span class="ft-hero__title-rule"></span>
+      </h1>
+      <p class="ft-hero__meta">Full point structure for the {{ season }} Sim Racing season</p>
+    </div>
+    </div>
+   </div>
   </div>
 
   {% macro points_tower(rows, empty_last_label="Last-place finisher — still on the board") %}
@@ -32,16 +44,11 @@
     </div>
   {% endmacro %}
 
-  <div class="scoring-columns">
-    <div class="scoring-column">
-      <p class="section-label">Sim Racing Scoring</p>
-      <p class="ft-intro">
-        Same NASCAR-inspired shape, scaled to our own 11-person grid
-        instead of F1's — every finisher scores, the win is worth 11
-        points, and points drop by one per position after a small bonus
-        over 2nd place.
-      </p>
-      {{ points_tower(sim_points) }}
-    </div>
-  </div>
+  <p class="section-label">Sim Racing Scoring</p>
+  <p class="ft-intro">
+    Same NASCAR-inspired shape, scaled to our own grid instead of F1's
+    — every finisher scores{% if sim_points %}, the win is worth {{ sim_points[0][1] | int }} points,{% endif %}
+    and points drop by one per position after a small bonus over 2nd place.
+  </p>
+  {{ points_tower(sim_points) }}
 {% endblock %}

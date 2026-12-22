@@ -774,7 +774,6 @@ main.main--xwide {
 }
 
 .standings-intro,
-.scoring-intro,
 .profile-intro,
 .admin-intro,
 .draft-intro-header,
@@ -848,50 +847,11 @@ main.main--xwide {
   color: rgba(255, 255, 255, 0.85);
 }
 
-/* 3 real column groups (label + intro + tower each stay DOM-adjacent
-   within their own .scoring-column), not 9 flat grid items relying on
-   auto-placement to land in the right cell — that's what "jumbled"
-   used to mean here: this used to be a 2-column grid (1fr 1fr) holding
-   3 sets of 3 items, so auto-placement scattered every label/intro/
-   tower across the wrong cells, and collapsing to 1 column on mobile
-   made it worse (all 3 labels together, then all 3 intros, then all 3
-   towers, in that flat order). Grouping into real columns means the
-   layout can't scramble regardless of column count or viewport. */
-.scoring-columns {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: start;
-  gap: var(--space-5);
-  margin-bottom: var(--space-5);
-}
-
-/* How It Works' condensed teaser only shows 2 of the full Scoring
-   page's 3 groups (no Sprint), so it needs an even 2-column split
-   instead of 2 columns of a 3-column grid leaving an empty gap. */
-.scoring-columns--two {
-  grid-template-columns: repeat(2, 1fr);
-}
-
-.scoring-column {
-  display: flex;
-  flex-direction: column;
-}
-
 .draft-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
   gap: var(--space-5);
-}
-
-/* Fill the column instead of being capped at .ft-intro's usual 640px;
-   its own bottom margin still stands, for the gap before the tower. */
-.scoring-columns .ft-intro {
-  max-width: none;
-}
-
-.scoring-columns .tower__row {
-  min-height: 5.5rem;
 }
 
 .medal-row {
@@ -1923,7 +1883,7 @@ main.main--xwide {
 .ft-hero--has-bg {
   background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.88)), var(--row-bg);
   background-size: cover;
-  background-position: center;
+  background-position: var(--row-bg-pos, center);
 }
 
 /* Schedule hero only (not the per-track results hero): the background
@@ -1940,7 +1900,7 @@ main.main--xwide {
   inset: 0;
   background-image: linear-gradient(rgba(10, 12, 18, 0.55), rgba(10, 12, 18, 0.88)), var(--row-bg);
   background-size: cover;
-  background-position: center;
+  background-position: var(--row-bg-pos, center);
   filter: blur(4px);
   transform: scale(1.08);
   z-index: 0;
@@ -5830,10 +5790,6 @@ button.race-rsvp-group.race-rsvp-group--active {
 
   /* Critical: hard 2-column grids with no fallback — stack instead. */
   .draft-columns {
-    grid-template-columns: 1fr;
-  }
-
-  .scoring-columns {
     grid-template-columns: 1fr;
   }
 

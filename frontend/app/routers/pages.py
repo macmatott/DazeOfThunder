@@ -380,11 +380,12 @@ def _points_table_or_empty(season_id: str | None, rule_type: str) -> list[tuple[
 
 @router.get("/formula-tour/scoring")
 def ft_scoring(request: Request):
-    season_id = get_season_id(str(_current_season()))
+    current_season = _current_season()
+    season_id = get_season_id(str(current_season))
     return templates.TemplateResponse(
         request,
         "ft_scoring.html",
-        {"sim_points": _points_table_or_empty(season_id, "sim_racing")},
+        {"season": current_season, "sim_points": _points_table_or_empty(season_id, "sim_racing")},
     )
 
 
