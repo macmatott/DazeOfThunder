@@ -1,0 +1,70 @@
+{# Team Event Management section — unchanged content, moved out of
+   _admin_tab.html's old inline {% if active_tab == "team-events" %}
+   block during the sidebar-shell restructure (see
+   app/templates/_admin_sidebar.html). #}
+{% if event_action_error %}
+  <div class="form-notice form-notice--error">{{ event_action_error }}</div>
+{% endif %}
+
+<p class="section-label">Post a Team Event</p>
+<form method="post" action="/admin/team-events" enctype="multipart/form-data" class="form">
+  <div class="form-field">
+    <label for="event-title">Title</label>
+    <input type="text" id="event-title" name="title" required>
+  </div>
+  <div class="form-field">
+    <label for="event-start-date">Start Date</label>
+    <input type="date" id="event-start-date" name="start_date" required>
+  </div>
+  <div class="form-field">
+    <label for="event-end-date">End Date</label>
+    <input type="date" id="event-end-date" name="end_date" required>
+    <div class="tower__meta">Same as the start date for a single-day event.</div>
+  </div>
+  <div class="form-field">
+    <label for="event-car-classes">Car Classes (optional)</label>
+    <input type="text" id="event-car-classes" name="car_classes" placeholder="GT3, LMP2, GTE">
+    <div class="tower__meta">Comma-separated — any number of classes.</div>
+  </div>
+  <div class="form-field">
+    <label for="event-track-name">Track Name (optional)</label>
+    <input type="text" id="event-track-name" name="track_name" placeholder="Silverstone Circuit">
+    <div class="tower__meta">If this track already has bundled art and no image is uploaded below, its photo is used automatically.</div>
+  </div>
+  <div class="form-field">
+    <label for="event-description">Description</label>
+    <textarea id="event-description" name="description" rows="3"></textarea>
+  </div>
+  <div class="form-field">
+    <label for="event-link">External Link (optional)</label>
+    <input type="url" id="event-link" name="external_link" placeholder="https://members.iracing.com/...">
+  </div>
+  <div class="form-field">
+    <label for="event-image">Image (optional)</label>
+    <input type="file" id="event-image" name="image" accept="image/*">
+  </div>
+  <button type="submit" class="form-submit">Post Event</button>
+</form>
+
+<p class="section-label">Posted Events</p>
+<div class="tower">
+  {% if team_events %}
+    {% for event in team_events %}
+      <div class="tower__row">
+        <div></div>
+        <div>
+          <div class="tower__name">{{ event.title }}</div>
+          <div class="tower__meta">{{ event.event_date_display }}</div>
+        </div>
+        <div class="race-row-actions">
+          <a href="/admin/team-events/{{ event.id }}/edit" class="form-submit">Edit</a>
+          <form method="post" action="/admin/team-events/{{ event.id }}/delete">
+            <button type="submit" class="form-submit">Delete</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No events posted yet.</div>
+  {% endif %}
+</div>

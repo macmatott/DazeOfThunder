@@ -1,0 +1,81 @@
+{# League Management section — draft scheduling/order. Originally also
+   carried race-results upload + recent events, moved out to
+   _admin_race_data.html once the Race & Track Data section was built
+   (see that file). #}
+<p class="section-label">At a Glance</p>
+<div class="card-grid">
+  <div class="stat-card">
+    <div class="stat-card__label">Season</div>
+    <div class="stat-card__value">{{ season_name or "No season configured" }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card__label">Driver Draft Order</div>
+    <div class="stat-card__value">{{ driver_draft.phase.replace('_', ' ') | title }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-card__label">Constructor Draft</div>
+    <div class="stat-card__value">{{ constructor_draft.phase.replace('_', ' ') | title }}</div>
+    {% if constructor_draft.detail %}
+      <div class="stat-card__meta">{{ constructor_draft.detail }}</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if driver_draft.phase == "not_started" and request.state.current_user.is_owner %}
+  {% if order_error %}
+    <div class="form-notice form-notice--error">{{ order_error }}</div>
+  {% endif %}
+
+  <p class="section-label">Schedule the Draft</p>
+  <div class="tower form">
+    <p class="tower__meta">
+      Shows a "Draft starts in..." countdown in the header on every
+      page, announcing when the live Teammate + Constructor Draft show
+      starts — you still launch it yourself from the Draft page when
+      you're ready to go. Time is Eastern (matches sim session start
+      times).
+    </p>
+    <form method="post" action="/admin/draft/schedule" class="form">
+      <div class="form-field">
+        <label for="draft-scheduled-at">Draft start</label>
+        <input
+          type="datetime-local"
+          id="draft-scheduled-at"
+          name="scheduled_at"
+          value="{{ draft_scheduled_at_local or '' }}"
+        >
+      </div>
+      <button type="submit" class="form-submit">Save</button>
+      {% if draft_scheduled_at_local %}
+        <button type="submit" formaction="/admin/draft/schedule/clear" class="form-submit form-submit--secondary">
+          Clear
+        </button>
+      {% endif %}
+    </form>
+  </div>
+
+  <p class="section-label">Set Draft Order</p>
+  <div class="tower form">
+    <p class="tower__meta">
+      Set the order for everyone currently signed in — the back half
+      becomes team captains for the Teammate Draft, in that same
+      order, last captain first for the Constructor Naming Draft
+      afterward. No live ceremony for this part; saving the order here
+      is the whole Driver Draft.
+    </p>
+    <form method="post" action="/admin/draft/set-order" class="form">
+      {% for i in range(draft_participants | length) %}
+        <div class="form-field">
+          <label for="order-{{ i }}">Pick {{ i + 1 }}</label>
+          <select id="order-{{ i }}" name="order" required>
+            <option value="" disabled selected>Choose a member</option>
+            {% for p in draft_participants %}
+              <option value="{{ p.id }}">{{ p.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endfor %}
+      <button type="submit" class="form-submit">Save Order</button>
+    </form>
+  </div>
+{% endif %}

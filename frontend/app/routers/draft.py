@@ -11,16 +11,14 @@ from app.services.constructor_draft import (
     make_naming_pick,
     make_pairing_pick,
 )
-from app.services.draft import get_season_id
+from app.services.draft import get_active_season_name, get_season_id
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
-CURRENT_SEASON = "2027"
-
 
 def _build_page_context(request: Request, *, launch_error: str | None = None) -> dict:
-    season_id = get_season_id(CURRENT_SEASON)
+    season_id = get_season_id(get_active_season_name())
     participant_id = request.state.current_user["participant_id"]
     return {
         **build_combined_draft_context(season_id, participant_id),  # board, phase, pairing, naming
@@ -51,7 +49,7 @@ def launch_pairing(request: Request):
     if not request.state.current_user.get("is_owner"):
         return RedirectResponse("/formula-tour/draft")
 
-    season_id = get_season_id(CURRENT_SEASON)
+    season_id = get_season_id(get_active_season_name())
     participant_id = request.state.current_user["participant_id"]
 
     try:
@@ -71,7 +69,7 @@ def launch_naming(request: Request):
     if not request.state.current_user.get("is_owner"):
         return RedirectResponse("/formula-tour/draft")
 
-    season_id = get_season_id(CURRENT_SEASON)
+    season_id = get_season_id(get_active_season_name())
     participant_id = request.state.current_user["participant_id"]
 
     try:
@@ -89,7 +87,7 @@ def pick_teammate(request: Request, partner_participant_id: str = Form(...)):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
 
-    season_id = get_season_id(CURRENT_SEASON)
+    season_id = get_season_id(get_active_season_name())
     participant_id = request.state.current_user["participant_id"]
 
     try:
@@ -105,7 +103,7 @@ def pick_name(request: Request, name: str = Form(...)):
     if not request.state.current_user:
         return RedirectResponse("/auth/login")
 
-    season_id = get_season_id(CURRENT_SEASON)
+    season_id = get_season_id(get_active_season_name())
     participant_id = request.state.current_user["participant_id"]
 
     try:

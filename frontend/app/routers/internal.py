@@ -13,12 +13,9 @@ from app.services.discord_webhooks import (
     check_and_post_race_week_reminder,
     post_changelog,
 )
+from app.services.draft import get_active_season_name
 
 router = APIRouter(prefix="/internal")
-
-# Matches admin.py's CURRENT_SEASON — duplicated rather than imported
-# from a router module, same as every other service here that needs it.
-CURRENT_SEASON = "2027"
 
 
 def _require_cron_secret(x_cron_secret: str = Header(default="")) -> None:
@@ -41,7 +38,7 @@ def check_race_week_reminder():
     .github/workflows/race-week-reminder.yml) — posts a "Race Week"
     reminder for the upcoming Sunday sim race, once per round (see
     check_and_post_race_week_reminder for the idempotency guard)."""
-    return {"round_posted": check_and_post_race_week_reminder(int(CURRENT_SEASON))}
+    return {"round_posted": check_and_post_race_week_reminder(int(get_active_season_name()))}
 
 
 @router.post("/check-race-check-reminder", dependencies=[Depends(_require_cron_secret)])
@@ -50,7 +47,7 @@ def check_race_check_reminder():
     .github/workflows/race-check-reminder.yml) — posts the race-day
     admin session-setup checklist for today's sim race, once per round
     (see check_and_post_race_check_reminder for the idempotency guard)."""
-    return {"round_posted": check_and_post_race_check_reminder(int(CURRENT_SEASON))}
+    return {"round_posted": check_and_post_race_check_reminder(int(get_active_season_name()))}
 
 
 class PostChangelogPayload(BaseModel):

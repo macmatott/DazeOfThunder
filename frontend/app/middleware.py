@@ -13,14 +13,9 @@ import time
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.services.auth import refresh_session_deduped
+from app.services.draft import get_active_season_name
 from app.services.f1_schedule import get_upcoming_races
 from app.services.youtube import is_channel_live
-
-# Mirrors the CURRENT_SEASON constant duplicated across app/routers/*.py —
-# only needed here for the nav's Formula Tour "next race" card, which
-# every page renders regardless of route.
-CURRENT_SEASON = 2027
-
 
 AUTH_SESSION_KEYS = (
     "access_token",
@@ -65,14 +60,18 @@ class CurrentUserMiddleware(BaseHTTPMiddleware):
         request.state.youtube_live = is_channel_live()
 
         # Nav's Racing dropdown shows the next Formula Tour race next to
-        # its series card — get_upcoming_races is pure in-memory schedule
-        # math (no DB call), so computing it on every request is cheap.
-        # "season" is stamped on here (not part of _format_race's own
-        # dict) so the nav card can link straight to that round's race
-        # preview page without the template needing to know CURRENT_SEASON.
-        upcoming_ft_races = get_upcoming_races(CURRENT_SEASON)
+        # its series card. get_active_season_name/get_upcoming_races both
+        # read through Supabase (get_upcoming_races moved onto the
+        # schedule_rounds table once the calendar stopped being hardcoded
+        # dicts), so this costs a couple of DB round trips on every
+        # request now rather than being pure in-memory math. "season" is
+        # stamped on here (not part of _format_race's own dict) so the
+        # nav card can link straight to that round's race preview page
+        # without the template needing to look up the active season itself.
+        current_season = get_active_season_name()
+        upcoming_ft_races = get_upcoming_races(int(current_season)) if current_season else []
         request.state.next_ft_race = (
-            {**upcoming_ft_races[0], "season": CURRENT_SEASON} if upcoming_ft_races else None
+            {**upcoming_ft_races[0], "season": int(current_season)} if upcoming_ft_races else None
         )
 
         # The Supabase access token itself only lives ~1hr — without this,

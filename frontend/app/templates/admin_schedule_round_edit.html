@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{% if round %}Edit Round{% else %}Add Round{% endif %} — Daze of Thunder{% endblock %}
+{% block content %}
+  <h1 class="page-title">{% if round %}Edit Round{% else %}Add Round{% endif %}</h1>
+  <p class="page-subtitle">
+    {{ season_name }}{% if round %} · Round {{ round.round_number }} — {{ round.race_name }}{% endif %}
+  </p>
+
+  {% if round_action_error %}
+    <div class="form-notice form-notice--error">{{ round_action_error }}</div>
+  {% endif %}
+
+  <form
+    method="post"
+    action="{% if round %}/admin/schedule/{{ round.id }}/edit{% else %}/admin/schedule/new{% endif %}"
+    class="tower form"
+  >
+    {% if not round %}
+      <input type="hidden" name="season" value="{{ season_name }}">
+    {% endif %}
+
+    <div class="form-field">
+      <label for="round-number">Round Number</label>
+      <input type="number" id="round-number" name="round_number" value="{{ round.round_number if round else next_round_number }}" min="1" required>
+    </div>
+    <div class="form-field">
+      <label for="race-name">Race Name</label>
+      <input type="text" id="race-name" name="race_name" value="{{ round.race_name if round else '' }}" placeholder="Australian Grand Prix" required>
+    </div>
+    <div class="form-field">
+      <label for="circuit-name">Circuit Name</label>
+      <input type="text" id="circuit-name" name="circuit_name" value="{{ round.circuit_name if round else '' }}" placeholder="Albert Park Grand Prix Circuit" required>
+    </div>
+    <div class="form-field">
+      <label for="locality">Locality</label>
+      <input type="text" id="locality" name="locality" value="{{ round.locality if round else '' }}" placeholder="Melbourne" required>
+    </div>
+    <div class="form-field">
+      <label for="country">Country</label>
+      <input type="text" id="country" name="country" value="{{ round.country if round else '' }}" placeholder="Australia" required>
+      <div class="tower__meta">Must match a key in f1_schedule.py's COUNTRY_ISO_CODE for the Grand Prix flag to show — otherwise the round just shows no flag.</div>
+    </div>
+    <div class="form-field">
+      <label for="race-date">Real F1 Race Date</label>
+      <input type="date" id="race-date" name="race_date" value="{{ round.race_date if round else '' }}" required>
+    </div>
+    <div class="form-field">
+      <label for="race-time">Real F1 Race Time (UTC)</label>
+      <input type="time" id="race-time" name="race_time" value="{{ round.race_time if round else '00:00:00' }}" step="1">
+    </div>
+    <div class="form-field">
+      <label for="f1-laps">Real F1 Lap Count (optional)</label>
+      <input type="number" id="f1-laps" name="f1_laps" value="{{ round.f1_laps if round and round.f1_laps is not none else '' }}" min="1">
+      <div class="tower__meta">Sim race distance defaults to half this, rounded down, unless overridden below.</div>
+    </div>
+
+    <p class="section-label">Sim Race Overrides</p>
+    <div class="tower__meta">
+      Once a real iRacing results JSON is imported for this round (League
+      Management → Upload Race Results), the imported weather/track
+      values take over on the public schedule page — these fields are
+      only shown there as a placeholder until that import happens.
+    </div>
+
+    <div class="form-field">
+      <label for="iracing-track">iRacing Track</label>
+      <input type="text" id="iracing-track" name="iracing_track" value="{{ round.iracing_track if round and round.iracing_track else '' }}" placeholder="Phillip Island Circuit">
+    </div>
+    <div class="form-field">
+      <label for="sim-laps-override">Sim Lap Count Override (optional)</label>
+      <input type="number" id="sim-laps-override" name="sim_laps_override" value="{{ round.sim_laps_override if round and round.sim_laps_override is not none else '' }}" min="1">
+      <div class="tower__meta">Only needed if the sim track's lap length means half the real race's laps isn't the right sim distance.</div>
+    </div>
+    <div class="form-field">
+      <label for="sim-race-date-override">Sim Race Date Override (optional)</label>
+      <input type="date" id="sim-race-date-override" name="sim_race_date_override" value="{{ round.sim_race_date_override if round and round.sim_race_date_override else '' }}">
+      <div class="tower__meta">Only set this if the sim race runs on a different calendar day than the real F1 race.</div>
+    </div>
+    <div class="form-field">
+      <label for="sim-temperature-f">Sim Temperature °F (optional)</label>
+      <input type="number" id="sim-temperature-f" name="sim_temperature_f" value="{{ round.sim_temperature_f if round and round.sim_temperature_f is not none else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-conditions">Sim Conditions (optional)</label>
+      <input type="text" id="sim-conditions" name="sim_conditions" value="{{ round.sim_conditions if round and round.sim_conditions else '' }}" placeholder="No rain">
+    </div>
+    <div class="form-field">
+      <label for="sim-humidity">Sim Humidity (optional)</label>
+      <input type="text" id="sim-humidity" name="sim_humidity" value="{{ round.sim_humidity if round and round.sim_humidity else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-wind">Sim Wind (optional)</label>
+      <input type="text" id="sim-wind" name="sim_wind" value="{{ round.sim_wind if round and round.sim_wind else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-rain-chance">Sim Rain Chance (optional)</label>
+      <input type="text" id="sim-rain-chance" name="sim_rain_chance" value="{{ round.sim_rain_chance if round and round.sim_rain_chance else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-track-water">Sim Track Water (optional)</label>
+      <input type="text" id="sim-track-water" name="sim_track_water" value="{{ round.sim_track_water if round and round.sim_track_water else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-race-canceled-reason">Sim Race Canceled Reason (optional)</label>
+      <input type="text" id="sim-race-canceled-reason" name="sim_race_canceled_reason" value="{{ round.sim_race_canceled_reason if round and round.sim_race_canceled_reason else '' }}" placeholder="Leave blank unless this round's sim race didn't happen">
+      <div class="tower__meta">Setting this marks the round canceled on the public schedule page and skips it in the "next sim race" countdown.</div>
+    </div>
+
+    <button type="submit" class="form-submit">Save</button>
+    <a href="/admin?tab=schedule&schedule_season={{ season_name }}" class="form-submit form-submit--secondary">Cancel</a>
+  </form>
+{% endblock %}

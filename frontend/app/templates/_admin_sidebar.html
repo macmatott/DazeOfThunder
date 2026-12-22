@@ -1,0 +1,40 @@
+{# Left sidebar nav for the admin hub (replaces the old top
+   .standings-tabs row — see _admin_tab.html) — a fixed list of
+   section links with the active one highlighted, swapped the same
+   way the old tabs were (full page load via href, htmx fragment swap
+   via hx-get/hx-target/hx-push-url on #admin-tab-wrap). The five
+   league-admin sections (League Management, Schedule & Calendar,
+   Race & Track Data, Seasons, Scoring) nest, always-expanded, under a
+   "League" group label — "League" means the competitive season
+   itself, so Seasons/Scoring belong here even though each is its own
+   phase/table. Site Management and Participants (roster/identity, not
+   league-competition data) and Team Event Management stay top-level.
+   New sections land here as their own phase builds them; ADMIN_TABS in
+   app/routers/admin.py is the single source of truth for this list. #}
+{% macro nav_link(key, label, icon, nested=False) %}
+  <a
+    href="/admin?tab={{ key }}"
+    hx-get="/admin/tab?tab={{ key }}"
+    hx-target="#admin-tab-wrap"
+    hx-swap="outerHTML"
+    hx-push-url="/admin?tab={{ key }}"
+    class="admin-sidebar__link{% if nested %} admin-sidebar__link--nested{% endif %}{% if active_tab == key %} admin-sidebar__link--active{% endif %}"
+    {% if active_tab == key %}aria-current="page"{% endif %}
+  >
+    <svg class="admin-sidebar__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon | safe }}</svg>
+    {{ label }}
+  </a>
+{% endmacro %}
+<nav class="admin-sidebar">
+  {{ nav_link("site", "Site Management", '<path d="M12 3 4 6v6c0 4.5 3 8 8 9 5-1 8-4.5 8-9V6l-8-3Z"/>') }}
+  {{ nav_link("participants", "Participants", '<circle cx="9" cy="8" r="3.5"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 7a3 3 0 0 1 0 5.9M18 19a4.5 4.5 0 0 0-4-4.5"/>') }}
+
+  <p class="admin-sidebar__group-label">League</p>
+  {{ nav_link("league", "League Management", '<path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"/><path d="M12 13v3M9 20h6M9.5 20 10 17.5h4l.5 2.5"/>', nested=True) }}
+  {{ nav_link("schedule", "Schedule & Calendar", '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>', nested=True) }}
+  {{ nav_link("race-data", "Race & Track Data", '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18M12 3a9 9 0 0 0 0 18M3 12h18"/>', nested=True) }}
+  {{ nav_link("seasons", "Seasons", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', nested=True) }}
+  {{ nav_link("scoring", "Scoring", '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"/>', nested=True) }}
+
+  {{ nav_link("team-events", "Team Event Management", '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>') }}
+</nav>

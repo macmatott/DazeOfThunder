@@ -1,0 +1,86 @@
+{# Race & Track Data section — race-results upload + recent events
+   (moved out of _admin_league.html, unchanged, once this section was
+   built to hold them), plus two new pieces: per-event conditions
+   editing (an admin-UI replacement for the raw Supabase edits this
+   used to take, e.g. a track-water correction after import) and a
+   track metadata table (iracing_tracks). #}
+<p class="section-label">Upload Race Results</p>
+
+{% if upload_success %}
+  <div class="form-notice form-notice--success">
+    Imported {{ upload_success.results_count }} drivers
+    ({{ upload_success.matched_count }} matched to league members,
+    {{ upload_success.unmatched_count }} unmatched) —
+    {{ upload_success.scored_count }} participants scored.
+  </div>
+{% endif %}
+
+<form method="post" action="/admin/race-results/upload" enctype="multipart/form-data" class="form">
+  <div class="form-field">
+    <label for="ff_round_number">F1 Round</label>
+    <select id="ff_round_number" name="ff_round_number" required>
+      {% for race in season_timeline %}
+        <option value="{{ race.round_number }}">Round {{ race.round_number }} — {{ race.race_name }} ({{ race.race_date }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="file">iRacing Results JSON</label>
+    <input type="file" id="file" name="file" accept=".json" required>
+  </div>
+  <div class="form-field">
+    <label><input type="checkbox" name="supersede" value="true"> Replace an existing import for this round</label>
+    <div class="tower__meta">Only check this if the round already has an uploaded race you're intentionally correcting.</div>
+  </div>
+  <button type="submit" class="form-submit">Upload Results</button>
+</form>
+
+<p class="section-label">Recent Race Events</p>
+<div class="tower">
+  {% if recent_race_events %}
+    {% for event in recent_race_events %}
+      <div class="tower__row">
+        <div></div>
+        <div>
+          <div class="tower__name">
+            Round {{ event.ff_round_number }} — {{ event.track }}
+            {% if event.is_superseded %}<span class="tower__meta">(superseded)</span>{% endif %}
+          </div>
+          <div class="tower__meta">{{ event.source_filename }} · {{ event.imported_at }}</div>
+        </div>
+        <div class="race-row-actions">
+          <a href="/admin/race-events/{{ event.id }}/edit" class="form-submit">Edit Conditions</a>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No races uploaded yet.</div>
+  {% endif %}
+</div>
+
+<p class="section-label">Track Data</p>
+<div class="tower">
+  {% if tracks %}
+    {% for track in tracks %}
+      <div class="tower__row">
+        <div></div>
+        <div>
+          <div class="tower__name">
+            {{ track.name }}
+            {% if track.is_paid %}<span class="tower__meta">(paid DLC)</span>{% endif %}
+          </div>
+          <div class="tower__meta">
+            {{ track.turns if track.turns is not none else "—" }} turns ·
+            {{ track.lap_distance_mi if track.lap_distance_mi is not none else "—" }} mi
+          </div>
+        </div>
+        <div class="race-row-actions">
+          <a href="/admin/tracks/{{ track.name | urlencode }}/edit" class="form-submit">Edit</a>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No tracks entered yet.</div>
+  {% endif %}
+</div>
+<a href="/admin/tracks/new" class="form-submit">Add Track</a>

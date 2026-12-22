@@ -1,0 +1,47 @@
+{# Schedule & Calendar section — admin-editable replacement for
+   f1_schedule.py's old hardcoded per-round dicts (see that module's
+   docstring and database/schema.sql's schedule_rounds table). Season
+   picker (plain GET, full page reload — same as every other admin
+   form in this hub) + one row per round with an Edit link, following
+   the Team Event Management list's own row/edit pattern. #}
+<p class="section-label">Schedule & Calendar</p>
+
+<form method="get" action="/admin" class="form">
+  <input type="hidden" name="tab" value="schedule">
+  <div class="form-field">
+    <label for="schedule-season-picker">Season</label>
+    <select id="schedule-season-picker" name="schedule_season" onchange="this.form.submit()">
+      {% for s in seasons %}
+        <option value="{{ s.name }}" {% if s.name == schedule_season %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</form>
+
+<div class="tower">
+  {% if schedule_rounds %}
+    {% for round in schedule_rounds %}
+      <div class="tower__row">
+        <div></div>
+        <div>
+          <div class="tower__name">
+            Round {{ round.round_number }} — {{ round.race_name }}
+            {% if round.sim_race_canceled_reason %}<span class="tower__meta">(canceled)</span>{% endif %}
+          </div>
+          <div class="tower__meta">
+            {{ round.circuit_name }} · {{ round.race_date }}
+            {% if round.iracing_track %}· {{ round.iracing_track }}{% else %}· no iRacing track assigned{% endif %}
+          </div>
+        </div>
+        <div class="race-row-actions">
+          <a href="/admin/schedule/{{ round.id }}/edit" class="form-submit">Edit</a>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No rounds yet for {{ schedule_season }}.</div>
+  {% endif %}
+</div>
+
+<p class="section-label">Add a Round</p>
+<a href="/admin/schedule/new?season={{ schedule_season }}" class="form-submit">Add Round to {{ schedule_season }}</a>

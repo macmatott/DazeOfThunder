@@ -1,0 +1,64 @@
+{# Site Management section — member approval + admin role assignment.
+   Unchanged content, moved out of _admin_tab.html's old inline
+   {% if active_tab == "site" %} block during the sidebar-shell
+   restructure (see app/templates/_admin_sidebar.html). #}
+{% from "_macros.html" import role_badge %}
+<p class="section-label">Pending Members</p>
+<div class="tower">
+  {% if pending %}
+    {% for participant in pending %}
+      <div class="tower__row">
+        <div></div>
+        <div>
+          <div class="tower__name">{{ participant.display_name }}{{ role_badge(participant.role) }}</div>
+          {% if participant.email %}
+            <div class="tower__meta">{{ participant.email }}</div>
+          {% endif %}
+        </div>
+        <div style="display: flex; gap: var(--space-2);">
+          <form method="post" action="/admin/members/{{ participant.id }}/approve">
+            <button type="submit" class="form-submit">Approve</button>
+          </form>
+          <form method="post" action="/admin/members/{{ participant.id }}/decline">
+            <button type="submit" class="form-submit form-submit--secondary">Decline</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No one's waiting on approval right now.</div>
+  {% endif %}
+</div>
+
+<p class="section-label">Admin Access</p>
+<div class="tower">
+  {% set role_labels = {"owner": "Owner", "admin": "Admin", "dot_member": "Daze of Thunder Member", "member": "Member"} %}
+  {% set viewer_is_owner = request.state.current_user.is_owner %}
+  {% for p in participants %}
+    <div class="tower__row">
+      <div></div>
+      <div>
+        <div class="tower__name">{{ p.display_name }}{{ role_badge(p.role) }}</div>
+        <div class="tower__meta">{{ role_labels[p.role] }}{{ "" if p.is_active else " · Pending" }}</div>
+      </div>
+      {% if viewer_is_owner and p.role != "owner" %}
+        <form method="post" action="/admin/members/{{ p.id }}/set-role">
+          <select name="role">
+            <option value="member" {{ "selected" if p.role == "member" }}>Member</option>
+            <option value="dot_member" {{ "selected" if p.role == "dot_member" }}>Daze of Thunder Member</option>
+            <option value="admin" {{ "selected" if p.role == "admin" }}>Admin</option>
+          </select>
+          <button type="submit" class="form-submit">Update</button>
+        </form>
+      {% elif not viewer_is_owner and p.role in ("member", "dot_member") %}
+        <form method="post" action="/admin/members/{{ p.id }}/set-role">
+          <select name="role">
+            <option value="member" {{ "selected" if p.role == "member" }}>Member</option>
+            <option value="dot_member" {{ "selected" if p.role == "dot_member" }}>Daze of Thunder Member</option>
+          </select>
+          <button type="submit" class="form-submit">Update</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>

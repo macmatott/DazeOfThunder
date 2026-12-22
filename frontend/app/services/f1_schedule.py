@@ -1,22 +1,18 @@
 """
 F1 schedule data for the Formula Tour section. `get_upcoming_races`
 and `get_season_timeline` read each season's real-world Grand Prix
-calendar from a static table (STATIC_RACE_CALENDAR_BY_SEASON) — this used
-to be a live Jolpica-F1 fetch, but the only thing that ever needed live,
-driver-level real F1 results was the Fantasy Championship, which is gone.
-What's left is calendar flavor only (round name, date, host country), so
-a frozen-per-season table is no loss and drops a live external
-dependency: 2026's was captured from a live Jolpica pull before that
-dependency was removed; 2027's was hand-built from the official calendar
-since Jolpica has no 2027 data yet anyway. `get_season_timeline`
-additionally merges in real results from our own iRacing imports — reads
-go through `public_client()`, since this is public-facing data.
-
-Every admin-curated override below (temperature, conditions, canceled
-rounds, lap counts, iRacing track assignments) is keyed by season name
-first, then round number — round numbers repeat every season (1-23/24),
-so without the season key a new season's config would silently corrupt
-an old season's schedule page.
+calendar, plus every admin-curated sim-race override (iRacing track
+assignment, lap counts, placeholder weather ahead of a real import,
+canceled rounds, etc), from the `schedule_rounds` table (one row per
+season+round) via `get_schedule_rounds` — this used to be a frozen
+per-season dict plus a dozen admin-curated override dicts, migrated to
+the database so the admin hub can edit them directly instead of a code
+change (see database/schema.sql's schedule_rounds table). What's left
+on the public side is calendar flavor only (round name, date, host
+country) plus `get_season_timeline`'s merge of real results from our
+own iRacing imports — reads go through `admin_client()` (schedule_rounds
+has no public RLS policy, same posture as race_events, even though some
+of this data ends up on public pages).
 """
 
 from __future__ import annotations
@@ -27,345 +23,142 @@ from pathlib import Path
 
 from app.db.supabase_client import admin_client, public_client
 from app.services.constructor_draft import get_pairs
-from app.services.draft import LEAGUE_TIMEZONE
+from app.services.draft import LEAGUE_TIMEZONE, get_season_id
 from app.services.driver_photos import slugify_name
 
 TRACK_IMAGE_DIR = Path(__file__).resolve().parent.parent / "static" / "img" / "tracks"
 
-# Real-world Grand Prix calendar per season, shaped like Jolpica-F1's own
-# race list used to be (round/raceName/date/time/Circuit.circuitName/
-# Circuit.Location.{locality,country}) so the rest of this module (built
-# against that shape) didn't need to change. 2026 is the exact data a
-# live Jolpica pull returned; 2027 dates/GPs are from the official 2027
-# F1 calendar (see docs/2027-sim-schedule-draft.md) with each GP's
-# long-standing host circuit — race times are approximate (matched to the
-# same venue's typical slot in recent seasons), since nothing scores off
-# this, it's calendar flavor only.
-STATIC_RACE_CALENDAR_BY_SEASON: dict[str, list[dict]] = {
-    "2026": [
-        {"round": "1", "raceName": "Australian Grand Prix", "date": "2026-03-08", "time": "04:00:00Z", "Circuit": {"circuitName": "Albert Park Grand Prix Circuit", "Location": {"locality": "Melbourne", "country": "Australia"}}},
-        {"round": "2", "raceName": "Chinese Grand Prix", "date": "2026-03-15", "time": "07:00:00Z", "Circuit": {"circuitName": "Shanghai International Circuit", "Location": {"locality": "Shanghai", "country": "China"}}},
-        {"round": "3", "raceName": "Japanese Grand Prix", "date": "2026-03-29", "time": "05:00:00Z", "Circuit": {"circuitName": "Suzuka Circuit", "Location": {"locality": "Suzuka", "country": "Japan"}}},
-        {"round": "4", "raceName": "Miami Grand Prix", "date": "2026-05-03", "time": "20:00:00Z", "Circuit": {"circuitName": "Miami International Autodrome", "Location": {"locality": "Miami", "country": "USA"}}},
-        {"round": "5", "raceName": "Canadian Grand Prix", "date": "2026-05-24", "time": "20:00:00Z", "Circuit": {"circuitName": "Circuit Gilles Villeneuve", "Location": {"locality": "Montreal", "country": "Canada"}}},
-        {"round": "6", "raceName": "Monaco Grand Prix", "date": "2026-06-07", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Monaco", "Location": {"locality": "Monte Carlo", "country": "Monaco"}}},
-        {"round": "7", "raceName": "Barcelona Grand Prix", "date": "2026-06-14", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Barcelona-Catalunya", "Location": {"locality": "Barcelona", "country": "Spain"}}},
-        {"round": "8", "raceName": "Austrian Grand Prix", "date": "2026-06-28", "time": "13:00:00Z", "Circuit": {"circuitName": "Red Bull Ring", "Location": {"locality": "Spielberg", "country": "Austria"}}},
-        {"round": "9", "raceName": "British Grand Prix", "date": "2026-07-05", "time": "14:00:00Z", "Circuit": {"circuitName": "Silverstone Circuit", "Location": {"locality": "Silverstone", "country": "UK"}}},
-        {"round": "10", "raceName": "Belgian Grand Prix", "date": "2026-07-19", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Spa-Francorchamps", "Location": {"locality": "Spa", "country": "Belgium"}}},
-        {"round": "11", "raceName": "Hungarian Grand Prix", "date": "2026-07-26", "time": "13:00:00Z", "Circuit": {"circuitName": "Hungaroring", "Location": {"locality": "Budapest", "country": "Hungary"}}},
-        {"round": "12", "raceName": "Dutch Grand Prix", "date": "2026-08-23", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit Park Zandvoort", "Location": {"locality": "Zandvoort", "country": "Netherlands"}}},
-        {"round": "13", "raceName": "Italian Grand Prix", "date": "2026-09-06", "time": "13:00:00Z", "Circuit": {"circuitName": "Autodromo Nazionale di Monza", "Location": {"locality": "Monza", "country": "Italy"}}},
-        {"round": "14", "raceName": "Spanish Grand Prix", "date": "2026-09-13", "time": "13:00:00Z", "Circuit": {"circuitName": "Madring", "Location": {"locality": "Madrid", "country": "Spain"}}},
-        {"round": "15", "raceName": "Azerbaijan Grand Prix", "date": "2026-09-26", "time": "11:00:00Z", "Circuit": {"circuitName": "Baku City Circuit", "Location": {"locality": "Baku", "country": "Azerbaijan"}}},
-        {"round": "16", "raceName": "Bahrain Grand Prix in Malaysia", "date": "2026-10-04", "time": "07:00:00Z", "Circuit": {"circuitName": "Sepang International Circuit", "Location": {"locality": "Kuala Lumpur", "country": "Malaysia"}}},
-        {"round": "17", "raceName": "Singapore Grand Prix", "date": "2026-10-11", "time": "12:00:00Z", "Circuit": {"circuitName": "Marina Bay Street Circuit", "Location": {"locality": "Marina Bay", "country": "Singapore"}}},
-        {"round": "18", "raceName": "United States Grand Prix", "date": "2026-10-25", "time": "20:00:00Z", "Circuit": {"circuitName": "Circuit of the Americas", "Location": {"locality": "Austin", "country": "USA"}}},
-        {"round": "19", "raceName": "Mexico City Grand Prix", "date": "2026-11-01", "time": "20:00:00Z", "Circuit": {"circuitName": "Autódromo Hermanos Rodríguez", "Location": {"locality": "Mexico City", "country": "Mexico"}}},
-        {"round": "20", "raceName": "Brazilian Grand Prix", "date": "2026-11-08", "time": "17:00:00Z", "Circuit": {"circuitName": "Autódromo José Carlos Pace", "Location": {"locality": "São Paulo", "country": "Brazil"}}},
-        {"round": "21", "raceName": "Las Vegas Grand Prix", "date": "2026-11-22", "time": "04:00:00Z", "Circuit": {"circuitName": "Las Vegas Strip Street Circuit", "Location": {"locality": "Las Vegas", "country": "USA"}}},
-        {"round": "22", "raceName": "Qatar Grand Prix", "date": "2026-11-29", "time": "16:00:00Z", "Circuit": {"circuitName": "Lusail International Circuit", "Location": {"locality": "Lusail", "country": "Qatar"}}},
-        {"round": "23", "raceName": "Abu Dhabi Grand Prix", "date": "2026-12-06", "time": "13:00:00Z", "Circuit": {"circuitName": "Yas Marina Circuit", "Location": {"locality": "Abu Dhabi", "country": "UAE"}}},
-    ],
-    "2027": [
-        {"round": "1", "raceName": "Bahrain Grand Prix", "date": "2027-03-14", "time": "17:00:00Z", "Circuit": {"circuitName": "Bahrain International Circuit", "Location": {"locality": "Sakhir", "country": "Bahrain"}}},
-        {"round": "2", "raceName": "Saudi Arabian Grand Prix", "date": "2027-03-21", "time": "17:00:00Z", "Circuit": {"circuitName": "Jeddah Corniche Circuit", "Location": {"locality": "Jeddah", "country": "Saudi Arabia"}}},
-        {"round": "3", "raceName": "Australian Grand Prix", "date": "2027-04-04", "time": "04:00:00Z", "Circuit": {"circuitName": "Albert Park Grand Prix Circuit", "Location": {"locality": "Melbourne", "country": "Australia"}}},
-        {"round": "4", "raceName": "Japanese Grand Prix", "date": "2027-04-11", "time": "05:00:00Z", "Circuit": {"circuitName": "Suzuka Circuit", "Location": {"locality": "Suzuka", "country": "Japan"}}},
-        {"round": "5", "raceName": "Chinese Grand Prix", "date": "2027-04-18", "time": "07:00:00Z", "Circuit": {"circuitName": "Shanghai International Circuit", "Location": {"locality": "Shanghai", "country": "China"}}},
-        {"round": "6", "raceName": "Miami Grand Prix", "date": "2027-05-02", "time": "20:00:00Z", "Circuit": {"circuitName": "Miami International Autodrome", "Location": {"locality": "Miami", "country": "USA"}}},
-        {"round": "7", "raceName": "Canadian Grand Prix", "date": "2027-05-23", "time": "20:00:00Z", "Circuit": {"circuitName": "Circuit Gilles Villeneuve", "Location": {"locality": "Montreal", "country": "Canada"}}},
-        {"round": "8", "raceName": "Monaco Grand Prix", "date": "2027-06-06", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Monaco", "Location": {"locality": "Monte Carlo", "country": "Monaco"}}},
-        {"round": "9", "raceName": "Portuguese Grand Prix", "date": "2027-06-20", "time": "13:00:00Z", "Circuit": {"circuitName": "Autódromo do Algarve", "Location": {"locality": "Portimão", "country": "Portugal"}}},
-        {"round": "10", "raceName": "British Grand Prix", "date": "2027-07-04", "time": "14:00:00Z", "Circuit": {"circuitName": "Silverstone Circuit", "Location": {"locality": "Silverstone", "country": "UK"}}},
-        {"round": "11", "raceName": "Austrian Grand Prix", "date": "2027-07-11", "time": "13:00:00Z", "Circuit": {"circuitName": "Red Bull Ring", "Location": {"locality": "Spielberg", "country": "Austria"}}},
-        {"round": "12", "raceName": "Belgian Grand Prix", "date": "2027-07-25", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Spa-Francorchamps", "Location": {"locality": "Spa", "country": "Belgium"}}},
-        {"round": "13", "raceName": "Hungarian Grand Prix", "date": "2027-08-01", "time": "13:00:00Z", "Circuit": {"circuitName": "Hungaroring", "Location": {"locality": "Budapest", "country": "Hungary"}}},
-        {"round": "14", "raceName": "Italian Grand Prix", "date": "2027-09-05", "time": "13:00:00Z", "Circuit": {"circuitName": "Autodromo Nazionale di Monza", "Location": {"locality": "Monza", "country": "Italy"}}},
-        {"round": "15", "raceName": "Spanish Grand Prix", "date": "2027-09-12", "time": "13:00:00Z", "Circuit": {"circuitName": "Circuit de Barcelona-Catalunya", "Location": {"locality": "Barcelona", "country": "Spain"}}},
-        {"round": "16", "raceName": "Azerbaijan Grand Prix", "date": "2027-09-26", "time": "11:00:00Z", "Circuit": {"circuitName": "Baku City Circuit", "Location": {"locality": "Baku", "country": "Azerbaijan"}}},
-        {"round": "17", "raceName": "Turkish Grand Prix", "date": "2027-10-03", "time": "13:00:00Z", "Circuit": {"circuitName": "Istanbul Park", "Location": {"locality": "Istanbul", "country": "Turkey"}}},
-        {"round": "18", "raceName": "Singapore Grand Prix", "date": "2027-10-10", "time": "12:00:00Z", "Circuit": {"circuitName": "Marina Bay Street Circuit", "Location": {"locality": "Marina Bay", "country": "Singapore"}}},
-        {"round": "19", "raceName": "United States Grand Prix", "date": "2027-10-24", "time": "20:00:00Z", "Circuit": {"circuitName": "Circuit of the Americas", "Location": {"locality": "Austin", "country": "USA"}}},
-        {"round": "20", "raceName": "Mexico City Grand Prix", "date": "2027-10-31", "time": "20:00:00Z", "Circuit": {"circuitName": "Autódromo Hermanos Rodríguez", "Location": {"locality": "Mexico City", "country": "Mexico"}}},
-        {"round": "21", "raceName": "São Paulo Grand Prix", "date": "2027-11-07", "time": "17:00:00Z", "Circuit": {"circuitName": "Autódromo José Carlos Pace", "Location": {"locality": "São Paulo", "country": "Brazil"}}},
-        {"round": "22", "raceName": "Las Vegas Grand Prix", "date": "2027-11-20", "time": "04:00:00Z", "Circuit": {"circuitName": "Las Vegas Strip Street Circuit", "Location": {"locality": "Las Vegas", "country": "USA"}}},
-        {"round": "23", "raceName": "Qatar Grand Prix", "date": "2027-12-05", "time": "16:00:00Z", "Circuit": {"circuitName": "Lusail International Circuit", "Location": {"locality": "Lusail", "country": "Qatar"}}},
-        {"round": "24", "raceName": "Abu Dhabi Grand Prix", "date": "2027-12-12", "time": "13:00:00Z", "Circuit": {"circuitName": "Yas Marina Circuit", "Location": {"locality": "Abu Dhabi", "country": "UAE"}}},
-    ],
-}
+
+def get_schedule_rounds(season_id: str) -> dict[int, dict]:
+    """season_id -> {round_number: schedule_rounds row} for every round
+    on this season's calendar — the database-backed replacement for the
+    dozen per-round dicts this module used to hardcode (see module
+    docstring). Read via admin_client() since schedule_rounds has no
+    public RLS policy."""
+    rows = (
+        admin_client()
+        .table("schedule_rounds")
+        .select("*")
+        .eq("season_id", season_id)
+        .execute()
+        .data
+    )
+    return {row["round_number"]: row for row in rows}
 
 
-def _season_schedule(season: int) -> list[dict]:
-    return STATIC_RACE_CALENDAR_BY_SEASON.get(str(season), [])
+def list_schedule_rounds_for_admin(season_id: str) -> list[dict]:
+    """Every round of this season's schedule, ascending by round number —
+    raw schedule_rounds columns (not get_season_timeline's merged/
+    formatted shape) for the admin Schedule section's list view."""
+    return (
+        admin_client()
+        .table("schedule_rounds")
+        .select("*")
+        .eq("season_id", season_id)
+        .order("round_number")
+        .execute()
+        .data
+    )
 
 
-# Placeholder sim-session weather, per round — set by league admin as real
-# forecasts/conditions come in. Rounds not yet listed here fall back to the
-# defaults below.
+def get_schedule_round(round_id: str) -> dict | None:
+    result = admin_client().table("schedule_rounds").select("*").eq("id", round_id).execute()
+    return result.data[0] if result.data else None
+
+
+def _schedule_round_fields(
+    *,
+    race_name: str,
+    circuit_name: str,
+    locality: str,
+    country: str,
+    race_date: str,
+    race_time: str,
+    f1_laps: int | None,
+    iracing_track: str | None,
+    sim_race_date_override: str | None,
+    sim_laps_override: int | None,
+    sim_temperature_f: int | None,
+    sim_conditions: str | None,
+    sim_humidity: str | None,
+    sim_wind: str | None,
+    sim_rain_chance: str | None,
+    sim_track_water: str | None,
+    sim_race_canceled_reason: str | None,
+) -> dict:
+    return {
+        "race_name": race_name,
+        "circuit_name": circuit_name,
+        "locality": locality,
+        "country": country,
+        "race_date": race_date,
+        "race_time": race_time,
+        "f1_laps": f1_laps,
+        "iracing_track": iracing_track,
+        "sim_race_date_override": sim_race_date_override,
+        "sim_laps_override": sim_laps_override,
+        "sim_temperature_f": sim_temperature_f,
+        "sim_conditions": sim_conditions,
+        "sim_humidity": sim_humidity,
+        "sim_wind": sim_wind,
+        "sim_rain_chance": sim_rain_chance,
+        "sim_track_water": sim_track_water,
+        "sim_race_canceled_reason": sim_race_canceled_reason,
+    }
+
+
+def create_schedule_round(season_id: str, round_number: int, **fields) -> dict:
+    """Keyed on the (season_id, round_number) unique constraint — so
+    re-submitting the "Add Round" form with a round number that already
+    exists for this season corrects that round in place instead of
+    erroring. **fields are _schedule_round_fields's keyword args."""
+    result = (
+        admin_client()
+        .table("schedule_rounds")
+        .upsert(
+            {"season_id": season_id, "round_number": round_number, **_schedule_round_fields(**fields)},
+            on_conflict="season_id,round_number",
+        )
+        .execute()
+    )
+    return result.data[0]
+
+
+def update_schedule_round(round_id: str, round_number: int, **fields) -> dict:
+    """Edits an existing round by its own row id — unlike
+    create_schedule_round, so renumbering a round (round_number is
+    itself editable) updates that row in place rather than upserting a
+    second one under the new number. Raises postgrest.exceptions.APIError
+    (code 23505) if the new round_number collides with a different
+    existing round in the same season."""
+    result = (
+        admin_client()
+        .table("schedule_rounds")
+        .update({"round_number": round_number, **_schedule_round_fields(**fields)})
+        .eq("id", round_id)
+        .execute()
+    )
+    return result.data[0]
+
+
+# Generic fallback weather, used only when a round has no real import yet
+# *and* schedule_rounds has no admin-entered placeholder for it either.
 SIM_TEMPERATURE_F = 80
 SIM_CONDITIONS = "No rain"
 
-SIM_TEMPERATURE_BY_ROUND: dict[str, dict[int, int]] = {
-    "2026": {
-        1: 72,
-        2: 66,
-        3: 67,
-        4: 85,
-        5: 67,
-        6: 69,
-        7: 75,
-        8: 77,
-        9: 67,
-        10: 67,
-        11: 71,
-        12: 69,
-        13: 84,
-        21: 68,
-        23: 66,  # World Wide Technology Raceway (Gateway)
-    },
-    "2027": {},
-}
-SIM_CONDITIONS_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {
-        1: "No rain",
-        2: "No rain",
-        3: "No rain",
-        4: "No rain",
-        5: "No rain",
-        6: "No rain",
-        7: "No rain",
-        8: "No rain",
-        9: "No rain",
-        10: "No rain",
-        11: "No rain",
-        12: "No rain",
-        13: "No rain",
-        21: "Mostly cloudy skies",
-        22: "100% rain",  # Lime Rock, tonight
-        23: "No rain",
-    },
-    "2027": {},
-}
-
-# Additional track-conditions fields for the Track Details box — like the
-# temperature/sky dicts above, set by league admin as real data comes in;
-# a round with no entry here just renders a blank ("—") for that field
-# rather than a guessed default (unlike temperature/sky, which do have
-# defaults, these have none since there's no sane placeholder for them).
-SIM_HUMIDITY_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {},
-    "2027": {},
-}
-SIM_WIND_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {
-        21: "1.9 mph SW",
-    },
-    "2027": {},
-}
-SIM_RAIN_CHANCE_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {
-        21: "0%",
-    },
-    "2027": {},
-}
-SIM_TRACK_WATER_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {
-        21: "None",
-    },
-    "2027": {},
-}
-
-# Rounds whose league sim race was called off outright (not just unrun
-# yet) — the real F1 race weekend still happened/happens as scheduled,
-# only our own iRacing session didn't. Set by league admin; a round
-# never gets removed from the schedule, just flagged so the page can
-# say why there's no sim race here instead of leaving it looking
-# merely overdue. Keyed by season, then round_number -> the reason shown
-# on the schedule page.
-CANCELED_SIM_ROUNDS: dict[str, dict[int, str]] = {
-    "2026": {
-        1: "Canceled — league hadn't started yet",
-        2: "Canceled — league hadn't started yet",
-        3: "Canceled — league hadn't started yet",
-        4: "Canceled — league hadn't started yet",
-        5: "Canceled — league hadn't started yet",
-        6: "Canceled — league hadn't started yet",
-        7: "Canceled — league hadn't started yet",
-        8: "Canceled — league hadn't started yet",
-        9: "Canceled — league hadn't started yet",
-        10: "Canceled — league hadn't started yet",
-        11: "Canceled — league hadn't started yet",
-        16: "Canceled — low participation",
-    },
-    "2027": {},
-}
-
-# Rounds whose league sim race runs on a different calendar day than the
-# real F1 race it's otherwise keyed to (see _sim_race_date) — set by
-# league admin when the session gets rescheduled independent of the real
-# race weekend. Takes precedence over the same-day-as-the-real-race
-# default.
-SIM_RACE_DATE_OVERRIDE_BY_ROUND: dict[str, dict[int, date]] = {
-    "2026": {
-        20: date(2026, 11, 15),  # Pushed back a week — scheduling conflict
-    },
-    "2027": {},
-}
-
-# Real F1 race distance (laps) per round — fixed by circuit, known in
-# advance regardless of whether the round has been run yet. The sim race
-# runs 50% distance, rounded down for odd lap counts. 2027 is left empty
-# until each round's real lap count is confirmed, same as laps/
-# temperature/conditions below — not guessed ahead of time.
-F1_LAPS_BY_ROUND: dict[str, dict[int, int]] = {
-    "2026": {
-        1: 58,
-        2: 56,
-        3: 53,
-        4: 57,
-        5: 70,
-        6: 78,
-        7: 66,
-        8: 71,
-        9: 52,
-        10: 44,
-        11: 70,
-        12: 72,
-        13: 53,
-        14: 57,
-        15: 51,
-        16: 57,
-        17: 62,
-        18: 56,
-        19: 71,
-        20: 71,
-        21: 50,
-        22: 57,
-        23: 58,
-    },
-    "2027": {},
-}
+def sim_race_laps(round_row: dict) -> int | None:
+    """This round's sim race distance — schedule_rounds.sim_laps_override
+    when the admin has set one (e.g. the sim track was swapped to
+    something with a different lap length than the real-world circuit),
+    otherwise 50% of the real F1 race's lap count, rounded down."""
+    if round_row.get("sim_laps_override") is not None:
+        return round_row["sim_laps_override"]
+    f1_laps = round_row.get("f1_laps")
+    return f1_laps // 2 if f1_laps else None
 
 
-# Manual override for rounds whose sim race distance can't be derived
-# exactly from the real F1 race (e.g. the sim track was swapped to
-# something with a different lap length than the real-world circuit —
-# see IRACING_TRACK_BY_ROUND). Set by league admin, chosen to still land
-# close to 50% of the real GP distance; takes precedence over the
-# 50%-of-F1-distance formula.
-#
-# 2027 real-world F1 races are a fixed 290 km regardless of circuit (a
-# rules change, unlike 2026 and earlier where race distance varied by
-# lap count) — so every 2027 round is overridden here instead, each at
-# round(145 km / that round's lap length) (half rounds up), rather than
-# filling in F1_LAPS_BY_ROUND["2027"] and halving it like 2026 does.
-SIM_LAPS_OVERRIDE_BY_ROUND: dict[str, dict[int, int]] = {
-    "2026": {
-        14: 48,  # Tsukuba Circuit — 2000 Full
-        15: 48,  # Summit Point Raceway
-        16: 38,  # Motorsport Arena Oschersleben — Grand Prix
-        17: 39,  # Virginia International Raceway — Full Course
-        21: 27,  # Daytona International Speedway — Road Course
-        22: 40,  # Lime Rock Park — Chicanes (swapped in from round 23)
-        23: 100,  # Worldwide Technology Raceway (Gateway)
-    },
-    "2027": {
-        1: 32,  # Hockenheimring Baden-Württemberg — 4.57 km/lap
-        2: 46,  # Long Beach Street Circuit — 3.16 km/lap
-        3: 45,  # Adelaide Street Circuit — 3.23 km/lap
-        4: 25,  # Suzuka International Racing Course — 5.8 km/lap
-        5: 26,  # Watkins Glen International — 5.55 km/lap
-        6: 27,  # Miami International Autodrome — 5.4 km/lap
-        7: 33,  # Circuit Gilles Villeneuve — 4.36 km/lap
-        8: 27,  # Qualcomm Circuit (Naval Base Coronado) — 5.47 km/lap
-        9: 32,  # Algarve International Circuit — 4.59 km/lap
-        10: 25,  # Silverstone Circuit — 5.89 km/lap
-        11: 34,  # Red Bull Ring — 4.31 km/lap
-        12: 21,  # Circuit de Spa-Francorchamps — 7 km/lap
-        13: 33,  # Hungaroring — 4.38 km/lap
-        14: 25,  # Autodromo Nazionale Monza — 5.79 km/lap
-        15: 31,  # Circuit de Barcelona Catalunya — 4.65 km/lap
-        16: 25,  # Daytona International Speedway — 5.72 km/lap
-        17: 34,  # Circuit Park Zandvoort — 4.25 km/lap
-        18: 50,  # St Petersburg — 2.9 km/lap
-        19: 26,  # Circuit of the Americas — 5.51 km/lap
-        20: 34,  # Autódromo Hermanos Rodríguez — 4.3 km/lap
-        21: 34,  # Autódromo José Carlos Pace — 4.3 km/lap
-        22: 22,  # Road America — 6.51 km/lap
-        23: 30,  # Autodromo Internazionale Enzo e Dino Ferrari — 4.9 km/lap
-        24: 36,  # Road Atlanta — 4.08 km/lap
-    },
-}
-
-
-def sim_race_laps(season_name: str, round_number: int) -> int | None:
-    override = SIM_LAPS_OVERRIDE_BY_ROUND.get(season_name, {})
-    if round_number in override:
-        return override[round_number]
-    f1_laps = F1_LAPS_BY_ROUND.get(season_name, {}).get(round_number)
-    return f1_laps // 2 if f1_laps else None  # round down for odd F1 lap counts
-
-
-# iRacing track assigned to each round's sim race — set by league admin,
-# not derived from the F1 calendar. Not tied to real-world geography (the
-# sim track doesn't have to match the host country).
-IRACING_TRACK_BY_ROUND: dict[str, dict[int, str]] = {
-    "2026": {
-        1: "Phillip Island Circuit",
-        2: "Okayama International Circuit — Full Course",
-        3: "Suzuka International Racing Course — Grand Prix",
-        4: "Miami International Autodrome — Grand Prix",
-        5: "Circuit Gilles Villeneuve — Grand Prix",
-        6: "Adelaide Street Circuit",
-        7: "Circuit de Barcelona-Catalunya — Grand Prix",
-        8: "Red Bull Ring — Grand Prix",
-        9: "Silverstone Circuit — Grand Prix",
-        10: "Circuit de Spa-Francorchamps — Grand Prix Pits",
-        11: "Hungaroring",
-        12: "Circuit Park Zandvoort — Grand Prix",
-        13: "Autodromo Nazionale Monza — Grand Prix",
-        14: "Tsukuba Circuit — 2000 Full",
-        15: "Summit Point Raceway — Summit Point Raceway",
-        16: "Motorsport Arena Oschersleben — Grand Prix",
-        17: "Virginia International Raceway — Full Course",
-        18: "Circuit of the Americas — Grand Prix",
-        19: "Autódromo Hermanos Rodríguez — Grand Prix",
-        20: "Autódromo José Carlos Pace — Grand Prix",
-        21: "Daytona International Speedway — Road Course",
-        22: "Lime Rock Park — Chicanes",  # Swapped with round 23, moved up to run tonight
-        23: "Worldwide Technology Raceway (Gateway)",
-    },
-    "2027": {
-        1: "Hockenheimring Baden-Württemberg — Grand Prix",
-        2: "Long Beach Street Circuit",
-        3: "Adelaide Street Circuit",
-        4: "Suzuka International Racing Course — Grand Prix",
-        5: "Watkins Glen International — Boot",
-        6: "Miami International Autodrome — Grand Prix",
-        7: "Circuit Gilles Villeneuve",
-        8: "Qualcomm Circuit (Naval Base Coronado)",
-        9: "Algarve International Circuit — Grand Prix",
-        10: "Silverstone Circuit — Grand Prix",
-        11: "Red Bull Ring — Grand Prix",
-        12: "Circuit de Spa-Francorchamps — Grand Prix Pits",
-        13: "Hungaroring",
-        14: "Autodromo Nazionale Monza — Grand Prix",
-        15: "Circuit de Barcelona Catalunya — Grand Prix",
-        16: "Daytona International Speedway — Road Course",
-        17: "Circuit Park Zandvoort — Grand Prix",
-        18: "St Petersburg — Grand Prix",
-        19: "Circuit of the Americas — Grand Prix",
-        20: "Autódromo Hermanos Rodríguez — Grand Prix",
-        21: "Autódromo José Carlos Pace — Grand Prix",
-        22: "Road America — Full Course",
-        23: "Autodromo Internazionale Enzo e Dino Ferrari — Grand Prix",
-        24: "Road Atlanta — Full Course",
-    },
-}
-
-# Short, recognizable nicknames for IRACING_TRACK_BY_ROUND's full venue
-# names — keyed by the venue name only, with any " — <layout>" suffix
+# Short, recognizable nicknames for a round's iracing_track value — keyed
+# by the venue name only, with any " — <layout>" suffix
 # (e.g. "— Grand Prix", "— Full Course") already stripped by
 # track_short_name below. Used anywhere the full iRacing track string is
 # too long to display (e.g. the nav's next-race card) — a venue missing
@@ -465,10 +258,8 @@ def _get_track_lap_distances() -> dict[str, float]:
     return {row["name"]: row["lap_distance_mi"] for row in rows}
 
 
-def _race_datetime(race: dict) -> datetime:
-    date_str = race["date"]
-    time = race.get("time", "00:00:00Z")
-    return datetime.fromisoformat(f"{date_str}T{time}".replace("Z", "+00:00"))
+def _race_datetime(round_row: dict) -> datetime:
+    return datetime.fromisoformat(f"{round_row['race_date']}T{round_row['race_time']}+00:00")
 
 
 def _sim_race_date(race_dt: datetime) -> date:
@@ -568,8 +359,8 @@ def track_map_url(iracing_track: str | None) -> str | None:
     return f"/static/img/tracks/{slug}-map.png"
 
 
-# Circuit.Location.country strings (see STATIC_RACE_CALENDAR_BY_SEASON) ->
-# ISO 3166-1 alpha-2 code, for the schedule page's Grand Prix flag. Covers
+# schedule_rounds.country strings -> ISO 3166-1 alpha-2 code, for the
+# schedule page's Grand Prix flag. Covers
 # every country hosting a round across the seasons we track (2026 and
 # 2027); a country not listed here (a future season adding a new host)
 # just gets no flag rather than a broken image.
@@ -620,27 +411,22 @@ def country_flag_url(country: str) -> str | None:
     return f"https://cdn.jsdelivr.net/gh/jdecked/twemoji@{TWEMOJI_VERSION}/assets/svg/{codepoints}.svg"
 
 
-def _format_race(season_name: str, race: dict, race_dt: datetime) -> dict:
-    circuit = race["Circuit"]
-    location = circuit["Location"]
-    round_number = int(race["round"])
-    sim_date = (
-        SIM_RACE_DATE_OVERRIDE_BY_ROUND.get(season_name, {}).get(round_number)
-        or _sim_race_date(race_dt)
-    )
-    iracing_track = IRACING_TRACK_BY_ROUND.get(season_name, {}).get(round_number)
+def _format_race(round_row: dict, race_dt: datetime) -> dict:
+    sim_date_override = round_row.get("sim_race_date_override")
+    sim_date = date.fromisoformat(sim_date_override) if sim_date_override else _sim_race_date(race_dt)
+    iracing_track = round_row.get("iracing_track")
     return {
-        "round_number": round_number,
-        "race_name": race["raceName"],
-        "circuit_name": circuit["circuitName"],
-        "country": location["country"],
-        "country_flag_url": country_flag_url(location["country"]),
-        "location": f"{location['locality']}, {location['country']}",
+        "round_number": round_row["round_number"],
+        "race_name": round_row["race_name"],
+        "circuit_name": round_row["circuit_name"],
+        "country": round_row["country"],
+        "country_flag_url": country_flag_url(round_row["country"]),
+        "location": f"{round_row['locality']}, {round_row['country']}",
         "race_datetime": race_dt,
         "race_date": f"{race_dt:%b} {race_dt.day}, {race_dt:%Y}",
         "race_date_iso": f"{race_dt:%Y-%m-%d}",
         "iracing_track": iracing_track,
-        "track_short_name": track_short_name(iracing_track) or circuit["circuitName"],
+        "track_short_name": track_short_name(iracing_track) or round_row["circuit_name"],
         "track_image_url": track_image_url(iracing_track),
         "track_background_url": track_background_url(iracing_track),
         "track_background_sharp_url": track_background_sharp_url(iracing_track),
@@ -654,15 +440,16 @@ def get_upcoming_races(season: int, *, now: datetime | None = None) -> list[dict
     """Filters/sorts by each round's own sim race time, not the real F1
     race time — normally the same ordering since the sim race runs
     later that same Sunday, but a round whose sim race was pushed to a
-    later date (SIM_RACE_DATE_OVERRIDE_BY_ROUND) needs to stay "upcoming"
-    even once its real F1 race has already happened."""
+    later date (schedule_rounds.sim_race_date_override) needs to stay
+    "upcoming" even once its real F1 race has already happened."""
     now = now or datetime.now(timezone.utc)
-    races = _season_schedule(season)
+    season_id = get_season_id(str(season))
+    rounds = get_schedule_rounds(season_id) if season_id else {}
 
     upcoming = []
-    for race in races:
-        race_dt = _race_datetime(race)
-        formatted = _format_race(str(season), race, race_dt)
+    for round_row in rounds.values():
+        race_dt = _race_datetime(round_row)
+        formatted = _format_race(round_row, race_dt)
         if formatted["sim_datetime"] < now:
             continue
         upcoming.append(formatted)
@@ -1194,8 +981,7 @@ def compute_season_award_tallies(season: int, scope: str) -> list[dict]:
 
 
 def _merge_schedule_with_results(
-    season_name: str,
-    schedule: list[dict],
+    schedule_rounds_by_number: dict[int, dict],
     now: datetime,
     paid_track_names: set[str] = frozenset(),
     track_turns: dict[str, int] | None = None,
@@ -1208,18 +994,16 @@ def _merge_schedule_with_results(
     races = []
     next_assigned = False
     next_sim_assigned = False
-    for race in schedule:
-        race_dt = _race_datetime(race)
+    for round_row in sorted(schedule_rounds_by_number.values(), key=lambda r: r["round_number"]):
+        race_dt = _race_datetime(round_row)
         is_past = race_dt < now
         is_next = (not is_past) and (not next_assigned)
         next_assigned = next_assigned or is_next
 
-        formatted = _format_race(season_name, race, race_dt)
+        formatted = _format_race(round_row, race_dt)
         formatted["is_past"] = is_past
         formatted["is_next"] = is_next
-        formatted["sim_race_canceled_reason"] = CANCELED_SIM_ROUNDS.get(season_name, {}).get(
-            formatted["round_number"]
-        )
+        formatted["sim_race_canceled_reason"] = round_row.get("sim_race_canceled_reason")
 
         # Deliberately its own flag, not is_next above: is_next tracks
         # the real F1 race itself, which is_past is based on — the sim
@@ -1243,10 +1027,10 @@ def _merge_schedule_with_results(
         # styling is about the league's own sim race, not the real F1
         # one is_past tracks — normally identical (same Sunday, sim just
         # later that evening) but a round whose sim race was pushed to a
-        # later date (SIM_RACE_DATE_OVERRIDE_BY_ROUND) needs to keep
-        # reading as "next"/not-complete on the schedule page even once
-        # its real F1 race has already happened. is_past itself stays
-        # real-race-based since the admin F1-results-import picker
+        # later date (schedule_rounds.sim_race_date_override) needs to
+        # keep reading as "next"/not-complete on the schedule page even
+        # once its real F1 race has already happened. is_past itself
+        # stays real-race-based since the admin F1-results-import picker
         # depends on whether real results actually exist to import.
         formatted["is_sim_past"] = formatted["sim_datetime"] < now
 
@@ -1267,45 +1051,43 @@ def _merge_schedule_with_results(
         )
 
         # Prefer real conditions parsed from the import itself (see
-        # iracing_ingest.py's _parse_weather) over the admin-curated
-        # override dicts below — those dicts exist only as a placeholder
-        # for rounds imported before this field existed, or hand-entered
-        # ahead of an upload.
+        # iracing_ingest.py's _parse_weather) over this round's own
+        # schedule_rounds sim_* columns — those exist only as a
+        # placeholder for rounds imported before this field existed, or
+        # hand-entered ahead of an upload.
         formatted["sim_temperature_f"] = (
             (session_detail or {}).get("sim_temperature_f")
             if session_detail and session_detail.get("sim_temperature_f") is not None
-            else SIM_TEMPERATURE_BY_ROUND.get(season_name, {}).get(
-                formatted["round_number"], SIM_TEMPERATURE_F
-            )
+            else round_row.get("sim_temperature_f") if round_row.get("sim_temperature_f") is not None
+            else SIM_TEMPERATURE_F
         )
         formatted["sim_conditions"] = (
             session_detail.get("sim_conditions")
             if session_detail and session_detail.get("sim_conditions") is not None
-            else SIM_CONDITIONS_BY_ROUND.get(season_name, {}).get(
-                formatted["round_number"], SIM_CONDITIONS
-            )
+            else round_row.get("sim_conditions") if round_row.get("sim_conditions") is not None
+            else SIM_CONDITIONS
         )
         formatted["sim_humidity"] = (
             session_detail.get("sim_humidity")
             if session_detail and session_detail.get("sim_humidity") is not None
-            else SIM_HUMIDITY_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+            else round_row.get("sim_humidity")
         )
         formatted["sim_wind"] = (
             session_detail.get("sim_wind")
             if session_detail and session_detail.get("sim_wind") is not None
-            else SIM_WIND_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+            else round_row.get("sim_wind")
         )
         formatted["sim_rain_chance"] = (
             session_detail.get("sim_rain_chance")
             if session_detail and session_detail.get("sim_rain_chance") is not None
-            else SIM_RAIN_CHANCE_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+            else round_row.get("sim_rain_chance")
         )
         formatted["sim_track_water"] = (
             session_detail.get("sim_track_water")
             if session_detail and session_detail.get("sim_track_water") is not None
-            else SIM_TRACK_WATER_BY_ROUND.get(season_name, {}).get(formatted["round_number"])
+            else round_row.get("sim_track_water")
         )
-        formatted["sim_laps"] = sim_race_laps(season_name, formatted["round_number"])
+        formatted["sim_laps"] = sim_race_laps(round_row)
 
         races.append(formatted)
 
@@ -1315,11 +1097,8 @@ def _merge_schedule_with_results(
 
 def get_season_timeline(season: int, *, now: datetime | None = None) -> list[dict]:
     now = now or datetime.now(timezone.utc)
-    schedule = _season_schedule(season)
-
-    client = public_client()
-    season_row = client.table("seasons").select("id").eq("name", str(season)).execute()
-    season_id = season_row.data[0]["id"] if season_row.data else None
+    season_id = get_season_id(str(season))
+    rounds = get_schedule_rounds(season_id) if season_id else {}
 
     sim_session_details: dict[int, dict] = {}
     if season_id:
@@ -1329,8 +1108,7 @@ def get_season_timeline(season: int, *, now: datetime | None = None) -> list[dic
     track_turns = _get_track_turns()
     track_lap_distances = _get_track_lap_distances()
     return _merge_schedule_with_results(
-        str(season),
-        schedule,
+        rounds,
         now,
         paid_track_names=paid_track_names,
         track_turns=track_turns,

@@ -13,6 +13,7 @@ from app.services.draft import (
     car_image_url_for_team,
     color_for_team,
     compute_draft_countdown,
+    get_active_season_name,
     get_season_id,
     logo_url_for_team,
     secondary_color_for_team,
@@ -64,12 +65,16 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 templates.env.filters["short_team_name"] = short_team_name
 
-CURRENT_SEASON = 2027
+def _current_season() -> int:
+    """Whatever season the admin Seasons section has flagged active —
+    the site-wide default wherever no season was explicitly chosen."""
+    return int(get_active_season_name())
 
 
 @router.get("/")
 async def dashboard(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
+    current_season = _current_season()
+    season_id = get_season_id(str(current_season))
 
     # Each of these is its own independent Supabase round trip, and none
     # of them depend on each other's result — sequentially, that's several
@@ -88,7 +93,7 @@ async def dashboard(request: Request):
     ) = await asyncio.gather(
         asyncio.to_thread(get_sim_only_standings, season_id),
         asyncio.to_thread(get_constructor_standings, season_id),
-        asyncio.to_thread(get_upcoming_races, CURRENT_SEASON),
+        asyncio.to_thread(get_upcoming_races, current_season),
         asyncio.to_thread(list_upcoming_events),
     )
     next_race = upcoming_races[0] if upcoming_races else None
@@ -188,8 +193,8 @@ def ft_landing(request: Request, season: int | None = None):
     # season is selected, so the landing page's "Change Round" picker
     # can switch between them instantly with no per-click round trip —
     # unlike the old standalone Standings page/tab, this also isn't
-    # locked to CURRENT_SEASON, so browsing a past season's landing page
-    # shows that season's own history rather than today's.
+    # locked to the active season, so browsing a past season's landing
+    # page shows that season's own history rather than today's.
     completed_rounds = sorted(
         r["round_number"] for r in races if r["sim_session_detail"] and r["sim_session_detail"]["results"]
     )
@@ -312,7 +317,7 @@ def ft_car_numbers(request: Request):
     return templates.TemplateResponse(
         request,
         "ft_car_numbers.html",
-        {"season": CURRENT_SEASON, "error": None, **_car_number_board_context(board)},
+        {"season": _current_season(), "error": None, **_car_number_board_context(board)},
     )
 
 
@@ -334,7 +339,7 @@ def ft_car_numbers_claim(request: Request, number: int = Form(...)):
             request,
             "ft_car_numbers.html",
             {
-                "season": CURRENT_SEASON,
+                "season": _current_season(),
                 "error": "That number is reserved and isn't available to claim yet.",
                 **_car_number_board_context(board),
             },
@@ -359,7 +364,7 @@ def ft_car_numbers_claim(request: Request, number: int = Form(...)):
     return templates.TemplateResponse(
         request,
         "ft_car_numbers.html",
-        {"season": CURRENT_SEASON, "error": error, **_car_number_board_context(board)},
+        {"season": _current_season(), "error": error, **_car_number_board_context(board)},
     )
 
 
@@ -375,7 +380,7 @@ def _points_table_or_empty(season_id: str | None, rule_type: str) -> list[tuple[
 
 @router.get("/formula-tour/scoring")
 def ft_scoring(request: Request):
-    season_id = get_season_id(str(CURRENT_SEASON))
+    season_id = get_season_id(str(_current_season()))
     return templates.TemplateResponse(
         request,
         "ft_scoring.html",
@@ -395,15 +400,17 @@ def _resolve_active_season(season: int | None) -> tuple[list[str], str]:
     fallback behavior can't drift apart. Past seasons are keyed off sim
     results (not just a seasons table row), so a past season with no real
     sim results never shows up as a real, selectable option — but
-    CURRENT_SEASON is always offered and always the default even before
-    it has any results yet, since the Schedule page's whole point is
-    showing the calendar ahead of the season actually starting."""
+    the active season is always offered and always the default even
+    before it has any results yet, since the Schedule page's whole
+    point is showing the calendar ahead of the season actually
+    starting."""
+    current_season = _current_season()
     seasons = list_seasons_with_sim_results()
-    if str(CURRENT_SEASON) not in seasons:
-        seasons = sorted({*seasons, str(CURRENT_SEASON)}, key=int, reverse=True)
+    if str(current_season) not in seasons:
+        seasons = sorted({*seasons, str(current_season)}, key=int, reverse=True)
     if season and str(season) in seasons:
         return seasons, str(season)
-    return seasons, str(CURRENT_SEASON)
+    return seasons, str(current_season)
 
 
 @router.get("/formula-tour/results")

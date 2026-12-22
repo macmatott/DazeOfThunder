@@ -223,6 +223,38 @@ def get_season(season_id: str) -> dict | None:
     return result.data[0] if result.data else None
 
 
+def list_seasons() -> list[dict]:
+    """Every season row, ascending by name — for an admin season picker
+    (e.g. the Schedule section's calendar editor) and the Seasons
+    section's own list (which also needs is_active, for its Activate
+    buttons)."""
+    client = admin_client()
+    return client.table("seasons").select("id, name, is_active").order("name").execute().data
+
+
+def get_active_season_name() -> str | None:
+    """The one seasons row with is_active=True, if any — the site-wide
+    default wherever a route used to hardcode a CURRENT_SEASON literal,
+    now that the admin Seasons section's Activate button actually
+    changes what the rest of the site shows by default."""
+    client = admin_client()
+    result = client.table("seasons").select("name").eq("is_active", True).execute()
+    return result.data[0]["name"] if result.data else None
+
+
+def create_season(name: str) -> dict:
+    client = admin_client()
+    return client.table("seasons").insert({"name": name}).execute().data[0]
+
+
+def set_active_season(season_id: str) -> None:
+    """Exactly one season is active at a time — flips every other
+    season's flag off before flipping the target's on."""
+    client = admin_client()
+    client.table("seasons").update({"is_active": False}).neq("id", season_id).execute()
+    client.table("seasons").update({"is_active": True}).eq("id", season_id).execute()
+
+
 def compute_draft_countdown(scheduled_at: datetime, now: datetime) -> dict:
     """Pure: days/hours/minutes remaining until scheduled_at, clamped at
     zero once it's passed — the header banner shows "starting any

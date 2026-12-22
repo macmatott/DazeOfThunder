@@ -1,0 +1,43 @@
+{# Scoring section — read-only display of the active season's points
+   table (scoring_rules, rule_type="sim_racing") plus a re-seed form.
+   seed_scoring_rules is idempotent for the same version/grid_size and
+   never touches past sim_points_awarded rows, which keep whatever
+   scoring_rule_version they were scored under — a rules change is a
+   new version string, not an edit to an old one. #}
+<p class="section-label">Current Scoring{% if season_name %} ({{ season_name }}){% endif %}</p>
+
+{% if scoring_action_error %}
+  <div class="form-notice form-notice--error">{{ scoring_action_error }}</div>
+{% endif %}
+
+<div class="tower">
+  {% if scoring_table %}
+    {% for position, points in scoring_table %}
+      <div class="tower__row">
+        <div class="tower__pos">{{ position }}</div>
+        <div><div class="tower__name">{{ scoring_version }}</div></div>
+        <div class="tower__points">{{ points | int }} pts</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="tower__empty">No scoring rules seeded for this season yet.</div>
+  {% endif %}
+</div>
+
+<p class="section-label">Re-seed Scoring Rules</p>
+<form method="post" action="/admin/scoring/seed" class="form">
+  <div class="form-field">
+    <label for="version">Version</label>
+    <input type="text" id="version" name="version" value="{{ scoring_version or scoring_default_version }}" required>
+    <div class="tower__meta">A rules change should get a new version string — re-seeding the same version just updates its table in place.</div>
+  </div>
+  <div class="form-field">
+    <label for="grid_size">Grid Size</label>
+    <input type="number" id="grid_size" name="grid_size" min="1" value="{{ scoring_default_grid_size }}" required>
+  </div>
+  <div class="form-field">
+    <label for="win_bonus">Win Bonus</label>
+    <input type="number" id="win_bonus" name="win_bonus" value="{{ scoring_default_win_bonus }}" required>
+  </div>
+  <button type="submit" class="form-submit">Re-seed</button>
+</form>

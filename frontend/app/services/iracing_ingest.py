@@ -436,6 +436,46 @@ def list_recent_race_events(season_id: str, limit: int = 10) -> list[dict]:
     )
 
 
+def get_race_event(race_event_id: str) -> dict | None:
+    result = admin_client().table("race_events").select("*").eq("id", race_event_id).execute()
+    return result.data[0] if result.data else None
+
+
+def update_race_event_conditions(
+    race_event_id: str,
+    *,
+    sim_temperature_f: int | None,
+    sim_conditions: str | None,
+    sim_humidity: str | None,
+    sim_wind: str | None,
+    sim_rain_chance: str | None,
+    sim_track_water: str | None,
+) -> dict:
+    """Corrects a race's recorded conditions after import (e.g. the
+    water-state typo this was built to replace a raw Supabase edit for).
+    Unlike a results correction, this doesn't go through the supersede
+    model above — these are informational weather fields, not scoring
+    inputs, so a direct in-place edit doesn't touch the audit trail
+    supersede exists to protect."""
+    result = (
+        admin_client()
+        .table("race_events")
+        .update(
+            {
+                "sim_temperature_f": sim_temperature_f,
+                "sim_conditions": sim_conditions,
+                "sim_humidity": sim_humidity,
+                "sim_wind": sim_wind,
+                "sim_rain_chance": sim_rain_chance,
+                "sim_track_water": sim_track_water,
+            }
+        )
+        .eq("id", race_event_id)
+        .execute()
+    )
+    return result.data[0]
+
+
 def import_race_json(
     json_bytes: bytes,
     filename: str,

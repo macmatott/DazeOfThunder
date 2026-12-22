@@ -1,0 +1,56 @@
+{# Participants section — full profile edit, merge-duplicate-accounts,
+   and deactivate/reactivate for any participant. Role assignment stays
+   in Site Management (see _admin_site.html's Admin Access list) since
+   that's unrelated to profile data. #}
+{% from "_macros.html" import role_badge %}
+<p class="section-label">Participants</p>
+<div class="tower">
+  {% for p in participants %}
+    <div class="tower__row">
+      <div></div>
+      <div>
+        <div class="tower__name">
+          {{ p.display_name }}{{ role_badge(p.role) }}
+          {% if not p.is_active %}<span class="tower__meta">(inactive)</span>{% endif %}
+        </div>
+        <div class="tower__meta">
+          {% if p.iracing_display_name or p.iracing_cust_id %}
+            {{ p.iracing_display_name or "—" }}{% if p.iracing_cust_id %} · Cust ID {{ p.iracing_cust_id }}{% endif %}
+          {% else %}
+            No iRacing account linked
+          {% endif %}
+          {% if p.car_number is not none %} · Car #{{ p.car_number }}{% endif %}
+        </div>
+      </div>
+      <div class="race-row-actions">
+        <a href="/admin/participants/{{ p.id }}/edit" class="form-submit">Edit</a>
+        {% if p.is_active %}
+          {% if p.role != "owner" %}
+            <form method="post" action="/admin/participants/{{ p.id }}/deactivate">
+              <button type="submit" class="form-submit form-submit--secondary">Deactivate</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <form method="post" action="/admin/participants/{{ p.id }}/reactivate">
+            <button type="submit" class="form-submit form-submit--secondary">Reactivate</button>
+          </form>
+        {% endif %}
+        {% if request.state.current_user.is_owner and p.role != "owner" %}
+          <form
+            method="post"
+            action="/admin/participants/{{ p.id }}/merge"
+            onsubmit="return confirm('Merge {{ p.display_name }} into the selected participant? Every race result, RSVP, and awarded-points row moves over, then {{ p.display_name }}\'s own participant row is deleted. This can\'t be undone.');"
+          >
+            <select name="keep_id" required>
+              <option value="" disabled selected>Merge into…</option>
+              {% for other in participants if other.id != p.id %}
+                <option value="{{ other.id }}">{{ other.display_name }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="form-submit form-submit--secondary">Merge</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>

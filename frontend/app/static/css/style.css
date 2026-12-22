@@ -1456,6 +1456,75 @@ main.main--xwide {
   opacity: 1;
 }
 
+/* Admin hub shell — left sidebar nav + content pane (see
+   _admin_sidebar.html/_admin_tab.html), replacing the old top-tabs
+   layout now that the hub has grown past a handful of sections. */
+.admin-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  width: 240px;
+  position: sticky;
+  top: var(--space-4);
+}
+
+.admin-sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  color: var(--color-text-dim);
+  text-decoration: none;
+}
+
+.admin-sidebar__icon {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.admin-sidebar__link:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  text-decoration: none;
+}
+
+.admin-sidebar__link--active {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  font-weight: 600;
+  border-left: 2px solid var(--color-positive);
+}
+
+.admin-sidebar__link--active .admin-sidebar__icon {
+  opacity: 1;
+}
+
+.admin-sidebar__group-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-text-dim);
+  padding: var(--space-2) var(--space-3) 0 var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.admin-sidebar__link--nested {
+  padding-left: calc(var(--space-3) + var(--space-4));
+}
+
+.admin-content {
+  flex: 1;
+  min-width: 0;
+}
+
 .tower__row {
   display: grid;
   grid-template-columns: 3rem 1fr auto;
@@ -3331,6 +3400,7 @@ a.race-card:focus-visible {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -5775,6 +5845,22 @@ button.race-rsvp-group.race-rsvp-group--active {
      forcing page-wide horizontal scroll. */
   .standings-tabs {
     flex-wrap: wrap;
+  }
+
+  /* Admin sidebar has no room to sit beside the content pane on a
+     phone — stack it above as a horizontal, wrapping link row instead
+     (same treatment as .standings-tabs just above). */
+  .admin-layout {
+    flex-direction: column;
+  }
+
+  .admin-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+    position: static;
+    border-bottom: 1px solid var(--color-rule);
+    padding-bottom: var(--space-2);
   }
 
   /* Medium: .race-card's fixed-width image + countdown columns need

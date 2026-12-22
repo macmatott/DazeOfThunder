@@ -141,11 +141,16 @@ def decline_participant(participant_id: str) -> None:
 
 
 def list_all_participants() -> list[dict]:
-    """Everyone, for the admin role-management table."""
+    """Everyone, for the admin hub's Site Management (role list) and
+    Participants (full profile list, merge/deactivate) sections — one
+    shared query since both just need every participant's basics."""
     client = admin_client()
     return (
         client.table("participants")
-        .select("id, display_name, role, is_active")
+        .select(
+            "id, display_name, role, is_active, iracing_display_name, "
+            "iracing_cust_id, car_number"
+        )
         .order("display_name")
         .execute()
         .data
@@ -177,6 +182,138 @@ def list_iracing_cust_id_lookup() -> dict[int, str]:
         .data
     )
     return {row["iracing_cust_id"]: row["id"] for row in rows}
+
+
+def deactivate_participant(participant_id: str) -> dict:
+    """Soft-removes a participant from the roster (is_active=False)
+    without touching their row's history — unlike decline_participant's
+    hard delete (for a never-approved signup with nothing to preserve),
+    this keeps every FK'd row (race results, points, RSVPs) intact.
+    Doesn't need to clear car_number: participants_car_number_active
+    (see database/schema.sql) is itself scoped to active rows, so a
+    deactivated member's old number stops blocking anyone else the
+    moment this flips, with nothing else to clean up here."""
+    client = admin_client()
+    updated = (
+        client.table("participants").update({"is_active": False}).eq("id", participant_id).execute()
+    )
+    return updated.data[0]
+
+
+def reactivate_participant(participant_id: str) -> dict:
+    """Restores a previously-deactivated participant. Doesn't check
+    MAX_ACTIVE_PARTICIPANTS — same as approve_participant, an admin
+    doing this directly is trusted to know the roster's current size."""
+    client = admin_client()
+    updated = (
+        client.table("participants").update({"is_active": True}).eq("id", participant_id).execute()
+    )
+    return updated.data[0]
+
+
+class MergeParticipantsError(ValueError):
+    pass
+
+
+# (table, columns that make a row unique besides participant_id) — a
+# merge reassigns remove_id's rows in each of these to keep_id, except
+# where keep_id already has its own row sharing that table's other key
+# columns, in which case remove_id's row is just dropped instead (the
+# kept participant's own history for that record wins rather than
+# colliding with it). race_results has no participant-scoped unique
+# constraint (its key is (race_event_id, iracing_cust_id), see
+# database/schema.sql) so every one of its rows is reassigned outright.
+_MERGE_REASSIGN_TABLES = (
+    ("race_rsvps", ("season", "round_number")),
+    ("race_results", ()),
+    ("sim_points_awarded", ("race_event_id",)),
+    ("event_rsvps", ("event_id",)),
+    ("team_event_results", ("team_event_id",)),
+)
+
+
+def merge_participants(keep_id: str, remove_id: str) -> None:
+    """Folds remove_id into keep_id: every row elsewhere in the schema
+    referencing remove_id is reassigned to keep_id first (see
+    _MERGE_REASSIGN_TABLES, plus constructor_members below, which needs
+    its own handling since it has no single-column id/primary key),
+    then the duplicate participant row itself is deleted and its
+    auth_user_id (if any) copied onto the kept row so future sign-ins
+    resolve to the surviving account.
+
+    auth_user_id is copied AFTER remove_id's row is deleted, not
+    before — it has its own unique constraint, so the duplicate row
+    still holding that value has to be gone first, or copying it onto
+    the kept row would collide with remove_id's own still-present row
+    (the same ordering this site's Dylan-account merge needed when
+    done by hand)."""
+    if keep_id == remove_id:
+        raise MergeParticipantsError("Can't merge a participant into themselves.")
+
+    client = admin_client()
+    remove_participant = get_participant(remove_id)
+
+    for table, conflict_columns in _MERGE_REASSIGN_TABLES:
+        rows = client.table(table).select("*").eq("participant_id", remove_id).execute().data
+        for row in rows:
+            conflict = False
+            if conflict_columns:
+                query = client.table(table).select("participant_id").eq("participant_id", keep_id)
+                for column in conflict_columns:
+                    query = query.eq(column, row[column])
+                conflict = bool(query.execute().data)
+            if conflict:
+                client.table(table).delete().eq("id", row["id"]).execute()
+            else:
+                client.table(table).update({"participant_id": keep_id}).eq("id", row["id"]).execute()
+
+    # constructor_members has a composite primary key (constructor_id,
+    # participant_id) — no plain "id" column to key off of like the
+    # tables above, so it gets its own delete/update targeting both
+    # columns of that key instead. Two things count as a conflict here:
+    # keep_id already has a row for this season (the unique(season_id,
+    # participant_id) constraint — a participant is on one team per
+    # season), or keep_id already has a row for this exact constructor_id
+    # (the primary key itself — in practice this can't currently happen
+    # since every constructor_members row's season_id always matches its
+    # constructor's own season, making constructor_id inherently season-
+    # scoped too, but checking it directly here doesn't depend on that
+    # holding forever).
+    cm_rows = (
+        client.table("constructor_members").select("*").eq("participant_id", remove_id).execute().data
+    )
+    for row in cm_rows:
+        season_conflict = (
+            client.table("constructor_members")
+            .select("participant_id")
+            .eq("participant_id", keep_id)
+            .eq("season_id", row["season_id"])
+            .execute()
+            .data
+        )
+        constructor_conflict = (
+            client.table("constructor_members")
+            .select("participant_id")
+            .eq("participant_id", keep_id)
+            .eq("constructor_id", row["constructor_id"])
+            .execute()
+            .data
+        )
+        if season_conflict or constructor_conflict:
+            client.table("constructor_members").delete().eq(
+                "constructor_id", row["constructor_id"]
+            ).eq("participant_id", remove_id).execute()
+        else:
+            client.table("constructor_members").update({"participant_id": keep_id}).eq(
+                "constructor_id", row["constructor_id"]
+            ).eq("participant_id", remove_id).execute()
+
+    client.table("participants").delete().eq("id", remove_id).execute()
+
+    if remove_participant.get("auth_user_id"):
+        client.table("participants").update(
+            {"auth_user_id": remove_participant["auth_user_id"]}
+        ).eq("id", keep_id).execute()
 
 
 def update_participant(

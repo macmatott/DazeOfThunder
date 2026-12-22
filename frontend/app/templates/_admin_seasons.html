@@ -1,0 +1,40 @@
+{# Seasons section — list every season with an Activate button (exactly
+   one is ever active at a time; see set_active_season) plus a plain
+   "New Season" form. Draft scheduling/order for the active season
+   still lives under League Management — this section only owns
+   create/activate. #}
+<p class="section-label">Seasons</p>
+<div class="tower">
+  {% for season in all_seasons %}
+    <div class="tower__row">
+      <div></div>
+      <div>
+        <div class="tower__name">
+          {{ season.name }}
+          {% if season.is_active %}<span class="tower__meta">(active)</span>{% endif %}
+        </div>
+      </div>
+      <div class="race-row-actions">
+        {% if not season.is_active %}
+          <form method="post" action="/admin/seasons/{{ season.id }}/activate">
+            <button type="submit" class="form-submit">Activate</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<p class="section-label">New Season</p>
+
+{% if season_action_error %}
+  <div class="form-notice form-notice--error">{{ season_action_error }}</div>
+{% endif %}
+
+<form method="post" action="/admin/seasons" class="form">
+  <div class="form-field">
+    <label for="name">Name</label>
+    <input type="text" id="name" name="name" placeholder="2028" required>
+  </div>
+  <button type="submit" class="form-submit">Create Season</button>
+</form>

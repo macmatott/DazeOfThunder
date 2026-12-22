@@ -80,6 +80,48 @@ create table public.seasons (
     created_at timestamptz not null default now()
 );
 
+-- One row per (season, round) on the real-world F1 calendar, plus every
+-- admin-curated sim-race override for that round — consolidates what
+-- used to be a dozen hardcoded dicts in app/services/f1_schedule.py
+-- (STATIC_RACE_CALENDAR_BY_SEASON, SIM_TEMPERATURE_BY_ROUND, etc.) into
+-- one admin-editable table. A real race_events import (matched via
+-- ff_round_number) always wins over this row's sim_* override columns
+-- once one exists — see _merge_schedule_with_results's precedence logic.
+-- Read via admin_client() like race_events, not opened up for public
+-- anon reads (no RLS policy below) — same closed-by-default posture as
+-- race_events, even though some of this data (round dates) ends up on
+-- public pages.
+create table public.schedule_rounds (
+    id uuid primary key default gen_random_uuid(),
+    season_id uuid not null references public.seasons(id) on delete cascade,
+    round_number int not null,
+
+    -- Real-world F1 calendar info — calendar flavor only, nothing on
+    -- the site scores off this.
+    race_name text not null,
+    circuit_name text not null,
+    locality text not null,
+    country text not null,
+    race_date date not null,
+    race_time time not null default '00:00:00',
+    f1_laps int,
+
+    -- Sim-race admin overrides.
+    iracing_track text,
+    sim_race_date_override date,
+    sim_laps_override int,
+    sim_temperature_f int,
+    sim_conditions text,
+    sim_humidity text,
+    sim_wind text,
+    sim_rain_chance text,
+    sim_track_water text,
+    sim_race_canceled_reason text,
+
+    created_at timestamptz not null default now(),
+    unique (season_id, round_number)
+);
+
 -- ============================================================
 -- iRacing race events + results
 -- ============================================================
@@ -430,6 +472,7 @@ create table public.scoring_rules (
 
 alter table public.participants enable row level security;
 alter table public.seasons enable row level security;
+alter table public.schedule_rounds enable row level security;
 alter table public.race_events enable row level security;
 alter table public.race_results enable row level security;
 alter table public.sim_points_awarded enable row level security;

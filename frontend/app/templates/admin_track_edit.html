@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{% if track %}Edit Track{% else %}Add Track{% endif %} — Daze of Thunder{% endblock %}
+{% block content %}
+  <h1 class="page-title">{% if track %}Edit Track{% else %}Add Track{% endif %}</h1>
+  {% if track %}<p class="page-subtitle">{{ track.name }}</p>{% endif %}
+
+  {% if track_action_error %}
+    <div class="form-notice form-notice--error">{{ track_action_error }}</div>
+  {% endif %}
+
+  <form
+    method="post"
+    action="{% if track %}/admin/tracks/{{ track.name | urlencode }}/edit{% else %}/admin/tracks/new{% endif %}"
+    class="tower form"
+  >
+    <div class="form-field">
+      <label for="track-name">Track Name</label>
+      {% if track %}
+        <input type="text" id="track-name" value="{{ track.name }}" disabled>
+        <div class="tower__meta">The name is this track's identity — add a new track instead if it changed.</div>
+      {% else %}
+        <input type="text" id="track-name" name="name" placeholder="Phillip Island Circuit" required>
+        <div class="tower__meta">Must match f1_schedule.py's iracing_track value exactly (base name only — no " — config" suffix) for Schedule/Track Details pages to find this row.</div>
+      {% endif %}
+    </div>
+    <div class="form-field">
+      <label><input type="checkbox" name="is_paid" value="true" {% if track and track.is_paid %}checked{% endif %}> Paid iRacing DLC</label>
+    </div>
+    <div class="form-field">
+      <label for="track-turns">Turns (optional)</label>
+      <input type="number" id="track-turns" name="turns" value="{{ track.turns if track and track.turns is not none else '' }}" min="1">
+      <div class="tower__meta">Count from this track's own -map.png circuit diagram (highest numbered corner).</div>
+    </div>
+    <div class="form-field">
+      <label for="track-lap-distance">Lap Distance, miles (optional)</label>
+      <input type="number" id="track-lap-distance" name="lap_distance_mi" value="{{ track.lap_distance_mi if track and track.lap_distance_mi is not none else '' }}" step="0.001" min="0">
+    </div>
+    <button type="submit" class="form-submit">Save</button>
+    <a href="/admin?tab=race-data" class="form-submit form-submit--secondary">Cancel</a>
+  </form>
+{% endblock %}

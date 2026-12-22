@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Edit Race Conditions — Daze of Thunder{% endblock %}
+{% block content %}
+  <h1 class="page-title">Edit Race Conditions</h1>
+  <p class="page-subtitle">
+    Round {{ event.ff_round_number }} — {{ event.track }}
+    {% if event.is_superseded %}(superseded){% endif %}
+  </p>
+
+  {% if race_event_action_error %}
+    <div class="form-notice form-notice--error">{{ race_event_action_error }}</div>
+  {% endif %}
+
+  <p class="tower__meta">
+    These are informational weather fields shown on the public schedule
+    and results pages — they don't affect scoring, so correcting one
+    here edits this race directly rather than going through a
+    supersede/re-upload.
+  </p>
+
+  <form method="post" action="/admin/race-events/{{ event.id }}/edit" class="tower form">
+    <div class="form-field">
+      <label for="sim-temperature-f">Temperature °F (optional)</label>
+      <input type="number" id="sim-temperature-f" name="sim_temperature_f" value="{{ event.sim_temperature_f if event.sim_temperature_f is not none else '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-conditions">Conditions (optional)</label>
+      <input type="text" id="sim-conditions" name="sim_conditions" value="{{ event.sim_conditions or '' }}" placeholder="No rain">
+    </div>
+    <div class="form-field">
+      <label for="sim-humidity">Humidity (optional)</label>
+      <input type="text" id="sim-humidity" name="sim_humidity" value="{{ event.sim_humidity or '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-wind">Wind (optional)</label>
+      <input type="text" id="sim-wind" name="sim_wind" value="{{ event.sim_wind or '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-rain-chance">Rain Chance (optional)</label>
+      <input type="text" id="sim-rain-chance" name="sim_rain_chance" value="{{ event.sim_rain_chance or '' }}">
+    </div>
+    <div class="form-field">
+      <label for="sim-track-water">Track Water (optional)</label>
+      <input type="text" id="sim-track-water" name="sim_track_water" value="{{ event.sim_track_water or '' }}">
+    </div>
+    <button type="submit" class="form-submit">Save</button>
+    <a href="/admin?tab=race-data" class="form-submit form-submit--secondary">Cancel</a>
+  </form>
+{% endblock %}
