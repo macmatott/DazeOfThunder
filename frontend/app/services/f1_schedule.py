@@ -17,6 +17,7 @@ of this data ends up on public pages).
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -176,6 +177,7 @@ TRACK_SHORT_NAME = {
     "Silverstone Circuit": "Silverstone",
     "Circuit de Spa-Francorchamps": "Spa-Francorchamps",
     "Circuit Park Zandvoort": "Zandvoort",
+    "Circuit Zandvoort": "Zandvoort",
     "Autodromo Nazionale Monza": "Monza",
     "Tsukuba Circuit": "Tsukuba",
     "Summit Point Raceway": "Summit Point",
@@ -187,6 +189,7 @@ TRACK_SHORT_NAME = {
     "Daytona International Speedway": "Daytona",
     "Lime Rock Park": "Lime Rock",
     "Worldwide Technology Raceway (Gateway)": "Gateway",
+    "World Wide Technology Raceway (Gateway)": "Gateway",
     "Hockenheimring Baden-Württemberg": "Hockenheim",
     "Long Beach Street Circuit": "Long Beach",
     "Watkins Glen International": "Watkins Glen",
@@ -199,12 +202,14 @@ TRACK_SHORT_NAME = {
 def track_short_name(iracing_track: str | None) -> str | None:
     """"Autodromo Nazionale Monza — Grand Prix" -> "Monza" — strips the
     layout suffix iRacing track strings carry (everything from the first
-    " — " on) and maps the remaining venue name to a short nickname via
-    TRACK_SHORT_NAME, falling back to the stripped name itself for any
-    venue not in that dict."""
+    " — " or " - " on — schedule_rounds.iracing_track uses an em dash,
+    but race_events.track's raw iRacing import uses a plain hyphen for
+    the same separator) and maps the remaining venue name to a short
+    nickname via TRACK_SHORT_NAME, falling back to the stripped name
+    itself for any venue not in that dict."""
     if not iracing_track:
         return iracing_track
-    base_name = iracing_track.split(" — ", 1)[0]
+    base_name = re.split(r" — | - ", iracing_track, maxsplit=1)[0]
     return TRACK_SHORT_NAME.get(base_name, base_name)
 
 

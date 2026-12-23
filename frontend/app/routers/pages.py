@@ -14,6 +14,7 @@ from app.services.draft import (
     color_for_team,
     compute_draft_countdown,
     get_active_season_name,
+    get_season,
     get_season_id,
     logo_url_for_team,
     secondary_color_for_team,
@@ -26,6 +27,7 @@ from app.services.f1_schedule import (
     get_sim_session_details_by_round,
     get_upcoming_races,
     list_seasons_with_sim_results,
+    track_short_name,
 )
 from app.services.participants import (
     CAR_NUMBER_COUNT,
@@ -245,6 +247,49 @@ def ft_landing(request: Request, season: int | None = None):
                 }
             )
 
+    # "Your Season" card — the signed-in viewer's own season-to-date
+    # record, iRacing-member-site-style. Always full season-to-date
+    # (not tied to the round picker above), and only shown once the
+    # viewer has actually raced at least one round this season — stays
+    # hidden entirely for a season with no results yet (e.g. 2027 before
+    # it starts) rather than showing an all-zero card.
+    your_season = None
+    if viewer_participant_id and latest_round is not None:
+        sim_stats = get_participant_sim_stats(viewer_participant_id, standings_season_id)
+        standings_row = next(
+            (row for row in drivers_timeline[latest_round] if row["participant_id"] == viewer_participant_id),
+            None,
+        )
+        if sim_stats["races_entered"] and standings_row:
+            season_row = get_season(standings_season_id)
+            track_parts = (race_by_round[latest_round].get("iracing_track") or "TBD").split(" — ")
+            race_history = get_participant_race_history(viewer_participant_id, standings_season_id)
+            for r in race_history:
+                r["track"] = track_short_name(r["track"]) or r["track"]
+            constructor_row = next(
+                (
+                    row
+                    for row in constructors_timeline.get(latest_round, [])
+                    if row["display_name"] == standings_row["team_name"]
+                ),
+                None,
+            )
+            your_season = {
+                "display_name": standings_row["display_name"],
+                "car_number": standings_row["car_number"],
+                "team_name": standings_row["team_name"],
+                "team_logo_url": standings_row["team_logo_url"],
+                "team_position": constructor_row["position"] if constructor_row else None,
+                "position": standings_row["position"],
+                "rank_change": standings_row["rank_change"],
+                "incidents_per_race": round(sim_stats["incidents"] / sim_stats["races_entered"], 1),
+                "best_start": sim_stats["best_grid"],
+                "best_finish": sim_stats["best_finish"],
+                "car_image": season_row["car_image"] if season_row else None,
+                "race_history": race_history,
+                "latest_round_track": track_parts[0],
+            }
+
     # Points by Round chart (Constructors' box) — same cumulative-total
     # idea as the Drivers' chart above, just one series (season_total)
     # and no metric/driver-filter toggle, since there's nothing else to
@@ -286,6 +331,7 @@ def ft_landing(request: Request, season: int | None = None):
             "constructors_timeline": constructors_timeline,
             "drivers_points_chart": drivers_points_chart,
             "constructors_points_chart": constructors_points_chart,
+            "your_season": your_season,
         },
     )
 

@@ -18,6 +18,7 @@ from app.services.draft import (
     save_draft_order,
     set_active_season,
     set_draft_scheduled_at,
+    set_season_car_image,
 )
 from app.services.f1_schedule import (
     create_schedule_round,
@@ -921,6 +922,17 @@ def activate_season_route(request: Request, season_id: str):
         return RedirectResponse("/")
 
     set_active_season(season_id)
+    return RedirectResponse("/admin?tab=seasons", status_code=303)
+
+
+@router.post("/seasons/{season_id}/car-image")
+def set_season_car_image_route(request: Request, season_id: str, car_image: str = Form("")):
+    if not request.state.current_user:
+        return RedirectResponse("/auth/login")
+    if not request.state.current_user.get("is_admin"):
+        return RedirectResponse("/")
+
+    set_season_car_image(season_id, car_image.strip() or None)
     return RedirectResponse("/admin?tab=seasons", status_code=303)
 
 

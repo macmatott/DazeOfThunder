@@ -226,10 +226,10 @@ def get_season(season_id: str) -> dict | None:
 def list_seasons() -> list[dict]:
     """Every season row, ascending by name — for an admin season picker
     (e.g. the Schedule section's calendar editor) and the Seasons
-    section's own list (which also needs is_active, for its Activate
-    buttons)."""
+    section's own list (which also needs is_active/car_image, for its
+    Activate buttons and car-image form)."""
     client = admin_client()
-    return client.table("seasons").select("id, name, is_active").order("name").execute().data
+    return client.table("seasons").select("id, name, is_active, car_image").order("name").execute().data
 
 
 def get_active_season_name() -> str | None:
@@ -253,6 +253,14 @@ def set_active_season(season_id: str) -> None:
     client = admin_client()
     client.table("seasons").update({"is_active": False}).neq("id", season_id).execute()
     client.table("seasons").update({"is_active": True}).eq("id", season_id).execute()
+
+
+def set_season_car_image(season_id: str, car_image: str | None) -> None:
+    """/static/img/<car_image> — the car model raced that season, shown
+    on the Formula Tour landing page's Your Season card. None clears it
+    (the card just omits the photo)."""
+    client = admin_client()
+    client.table("seasons").update({"car_image": car_image}).eq("id", season_id).execute()
 
 
 def compute_draft_countdown(scheduled_at: datetime, now: datetime) -> dict:

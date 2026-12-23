@@ -644,7 +644,10 @@ def get_participant_sim_stats(participant_id: str, season_id: str | None) -> dic
             break
 
     counts = _participant_season_sim_counts(participant_id, season_id) if season_id else None
-    counts = counts or {"races_entered": 0, "wins": 0, "podiums": 0, "poles": 0, "top5s": 0, "fastest_laps": 0, "incidents": 0}
+    counts = counts or {
+        "races_entered": 0, "wins": 0, "podiums": 0, "poles": 0, "top5s": 0, "fastest_laps": 0,
+        "incidents": 0, "best_finish": None, "best_grid": None,
+    }
 
     return {
         "season_position": season_position,
@@ -656,6 +659,8 @@ def get_participant_sim_stats(participant_id: str, season_id: str | None) -> dic
         "top5s": counts["top5s"],
         "fastest_laps": counts["fastest_laps"],
         "incidents": counts["incidents"],
+        "best_finish": counts["best_finish"],
+        "best_grid": counts["best_grid"],
     }
 
 

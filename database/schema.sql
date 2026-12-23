@@ -77,6 +77,7 @@ create table public.seasons (
     is_active boolean not null default false,
     draft_locked boolean not null default false,
     draft_scheduled_at timestamptz,        -- powers the site-wide header countdown banner; null once the draft is launched or unset
+    car_image text,                        -- /static/img/<car_image> — the car model raced this season (e.g. 'formula-tour-f4.jpg'), shown on the Formula Tour landing page's "Your Season" card
     created_at timestamptz not null default now()
 );
 

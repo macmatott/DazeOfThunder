@@ -2376,6 +2376,22 @@ main.main--xwide {
   margin-top: var(--space-1);
 }
 
+.tower__meta-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.tower__meta-input {
+  font-size: 0.8rem;
+  padding: 4px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  color: var(--color-text);
+}
+
 .race-card {
   display: flex;
   align-items: stretch;
@@ -3852,6 +3868,14 @@ a.race-card:focus-visible {
   color: #3fc5c9;
 }
 
+/* Schedule's heading sits directly after the Drivers'/Constructors'
+   Championship grid (which carries no bottom margin of its own, shared
+   as .race-results-grid is with the results-detail page) — match the
+   same var(--space-5) rhythm used above the Your Season card. */
+#schedule {
+  margin-top: var(--space-5);
+}
+
 .race-box-heading--blue {
   color: var(--color-accent-blue);
 }
@@ -3874,6 +3898,164 @@ a.race-card:focus-visible {
 
 .race-box-heading--pink {
   color: #ec6bb3;
+}
+
+/* "Your Season" card (ft_landing.html) — iRacing member-site-style
+   personal summary: car photo | stat tiles (reuses .driver-stat/
+   .driver-stats-grid as-is) | round-by-round Season Form list. Heading
+   sits outside the panel and the body reuses .tower as-is, matching
+   the Drivers'/Constructors' Championship widgets' own heading-above-
+   panel convention. Unlike those widgets' heading (whose right-aligned
+   content is a pill-shaped button with its own padding for breathing
+   room), this one's right-aligned content is plain text, so the
+   heading itself needs a little right padding or a long track name
+   sits flush against the page's edge. */
+.your-season-card {
+  margin-bottom: var(--space-5);
+}
+
+.your-season-card .race-box-heading {
+  padding-right: var(--space-2);
+}
+
+.your-season-card__meta {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-text-dim);
+}
+
+.your-season-card__body {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.your-season-card__photo {
+  position: relative;
+  flex: 0 0 600px;
+  align-self: stretch;
+}
+
+/* Same diagonal cut as .race-card__photo's schedule-card slant, scaled
+   up for this card's much taller photo (56px echoes the clip-path
+   .ft-hero itself uses at hero scale, for the same reason). */
+.your-season-card__photo-img {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  clip-path: polygon(0 0, calc(100% - 56px) 0, 100% 100%, 0 100%);
+}
+
+.your-season-card__main {
+  flex: 1;
+  padding: var(--space-4) 0;
+  min-width: 0;
+}
+
+.your-season-card__driver {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.your-season-card__driver-name {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.your-season-card__driver-number {
+  font-size: 1.1rem;
+  color: var(--color-text-dim);
+}
+
+.your-season-card__driver-logo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+.your-season-card__stats {
+  gap: 0 var(--space-4);
+}
+
+/* Fifth stat tile (Incidents / Race) sits alone on its own row below the
+   2x2 grid (.driver-stat--full spans both columns, reused as-is) —
+   centered rather than left-aligned under "Overall" so it doesn't read
+   as lopsided. */
+.your-season-card__stat--wide {
+  align-items: center;
+  text-align: center;
+}
+
+.your-season-card__form {
+  flex: 0 0 220px;
+  max-height: 340px;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-rule);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+}
+
+.your-season-card__form-label {
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 var(--space-3) 0;
+}
+
+.your-season-card__form-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  border-bottom: 1px solid var(--color-rule);
+  border-radius: 3px;
+  font-size: 0.85rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.your-season-card__form-row:hover,
+a.your-season-card__form-row:focus-visible {
+  text-decoration: none;
+  background: var(--color-surface-raised);
+}
+
+.your-season-card__form-pos {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+@media (max-width: 900px) {
+  .your-season-card__body {
+    flex-direction: column;
+  }
+
+  .your-season-card__photo {
+    flex-basis: 180px;
+  }
+
+  .your-season-card__main {
+    padding: var(--space-4);
+  }
+
+  .your-season-card__form {
+    border-left: none;
+    border-top: 1px solid var(--color-rule);
+    padding: var(--space-4);
+  }
 }
 
 .race-summary-subheader {
