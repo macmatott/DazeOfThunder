@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% from "_macros.html" import season_stats_widget %}
+{% block title %}Statistics — Daze of Thunder{% endblock %}
+{% block main_class %}main--wide{% endblock %}
+
+{% macro kpi(label, value, desc, color, icon) %}
+  <div class="kpi-card" style="--kpi-color: {{ color }};">
+    <div class="kpi-card__head">
+      <span class="kpi-card__label">{{ label }}</span>
+      <span class="kpi-card__icon">{{ icon | safe }}</span>
+    </div>
+    <div class="kpi-card__value">{{ value if value is not none else "—" }}</div>
+    <p class="kpi-card__desc">{{ desc }}</p>
+  </div>
+{% endmacro %}
+
+{% block content %}
+  <div class="ft-hero-wrap">
+   <div class="ft-hero-accent"></div>
+   <div class="ft-hero ft-hero--has-bg" style="--row-bg: url('/static/img/formula-tour-stats-bg.jpg')">
+    <div class="ft-hero__inner">
+    <div class="ft-hero__info">
+      <a href="/series/formula-tour"><img src="/static/img/league-banner.png" alt="Daze of Thunder — Formula Tour" class="ft-hero__banner"></a>
+      <h1 class="ft-hero__title">
+        <span class="ft-hero__title-rule"></span>
+        <span>Statistics</span>
+        <span class="ft-hero__title-rule"></span>
+      </h1>
+      <p class="ft-hero__meta">A closer look at the league across every season of racing</p>
+    </div>
+    </div>
+   </div>
+  </div>
+
+  <div class="results-toolbar-row">
+   <div class="results-toolbar">
+    <nav class="results-jump-nav" aria-label="Jump to section">
+      <a href="#league-performance" class="results-jump-nav__link results-jump-nav__link--blue">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21v-7l4-3 4 3v7"/></svg>
+        League Performance
+      </a>
+      <a href="#participation" class="results-jump-nav__link results-jump-nav__link--purple">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="19" cy="7" r="3"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        Participation
+      </a>
+      <a href="#results-achievements" class="results-jump-nav__link results-jump-nav__link--gold">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5"/></svg>
+        Results and Achievements
+      </a>
+      <a href="#racing-quality" class="results-jump-nav__link results-jump-nav__link--pink">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        Racing Quality
+      </a>
+      <a href="#league-rankings" class="results-jump-nav__link results-jump-nav__link--silver">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 21V13M4 13h4v8M10 21V9M10 9h4v12M16 21v-5M16 16h4v5"/></svg>
+        League Rankings
+      </a>
+    </nav>
+   </div>
+  </div>
+
+  <section class="stats-section" id="league-performance">
+    <h2 class="race-box-heading race-box-heading--blue">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21v-7l4-3 4 3v7"/></svg>
+      League Performance
+    </h2>
+    {% set icon_users %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="19" cy="7" r="3"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>{% endset %}
+    {% set icon_flag %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>{% endset %}
+    {% set icon_grid %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>{% endset %}
+    {% set icon_shield %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5l-8-3Z"/></svg>{% endset %}
+    {% set icon_warning %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>{% endset %}
+    {% set icon_clock %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>{% endset %}
+    {% set icon_updown %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 11 12 6 7 11"/><path d="M7 13l5 5 5-5"/></svg>{% endset %}
+    {% set icon_leftright %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="7 8 3 12 7 16"/><polyline points="17 8 21 12 17 16"/></svg>{% endset %}
+    {% set icon_stopwatch %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>{% endset %}
+    {% set icon_crown %}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 18h18"/><path d="m4 18-2-10 5 4 5-9 5 9 5-4-2 10Z"/></svg>{% endset %}
+    <div class="tower kpi-tower">
+      <div class="kpi-grid">
+        {{ kpi("Drivers", league_performance.drivers, "Distinct drivers across every season", "var(--color-accent-blue)", icon_users) }}
+        {{ kpi("Total Races", league_performance.total_races, "League races across every season", "var(--color-silver)", icon_flag) }}
+        {{ kpi("Avg Grid Size", (league_performance.avg_grid_size | round(1) ~ " drivers") if league_performance.avg_grid_size is not none else none, "average starters", "#b088f9", icon_grid) }}
+        {{ kpi("Incident-free drivers", (league_performance.incident_free_share | round(1) ~ "%") if league_performance.incident_free_share is not none else none, "average share per race with zero incidents", "var(--color-positive)", icon_shield) }}
+        {{ kpi("Incidents per driver", league_performance.incidents_per_driver | round(2) if league_performance.incidents_per_driver is not none else none, "average per driver per race", "var(--color-negative)", icon_warning) }}
+        {{ kpi("Avg P1-P2 Gap", (league_performance.avg_p1_p2_gap ~ "s") if league_performance.avg_p1_p2_gap is not none else none, "finish margin", "var(--color-bronze)", icon_clock) }}
+        {{ kpi("Avg positions gained", league_performance.avg_positions_gained | round(1) if league_performance.avg_positions_gained is not none else none, "field total per race", "#3fc5c9", icon_updown) }}
+        {{ kpi("Top-10 Spread", (league_performance.top10_spread ~ "s") if league_performance.top10_spread is not none else none, "P1 to P10 gap", "#ec6bb3", icon_leftright) }}
+        {{ kpi("Qualifying Gap", (league_performance.qualifying_gap ~ "s") if league_performance.qualifying_gap is not none else none, "pole to last qual", "#b088f9", icon_stopwatch) }}
+        {{ kpi("Avg Lap Leaders", league_performance.avg_lap_leaders | round(1) if league_performance.avg_lap_leaders is not none else none, "drivers leading per race", "var(--color-gold)", icon_crown) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="stats-section" id="participation">
+    <h2 class="race-box-heading race-box-heading--purple">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="19" cy="7" r="3"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+      Participation
+    </h2>
+    <div class="stats-split-grid">
+      <div class="standings-chart-card">
+        <p class="section-label chart-title">Unique Participation</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="unique-participation-chart"></canvas>
+        </div>
+        <script type="application/json" id="unique-participation-chart-data">{{ participation.unique_participation | tojson }}</script>
+      </div>
+      <div class="standings-chart-card">
+        <p class="section-label chart-title">Participation Rank</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="participation-rank-chart"></canvas>
+        </div>
+        <script type="application/json" id="participation-rank-chart-data">{{ participation.participation_rank | tojson }}</script>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats-section" id="results-achievements">
+    <h2 class="race-box-heading race-box-heading--gold">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4a3 3 0 0 0 3 5M17 5h3a3 3 0 0 1-3 5"/></svg>
+      Results and Achievements
+    </h2>
+    <div class="stats-split-grid">
+      <div class="standings-chart-card">
+        <p class="section-label chart-title">Podium Count</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="podium-count-chart"></canvas>
+        </div>
+        <script type="application/json" id="podium-count-chart-data">{{ podium_counts | tojson }}</script>
+      </div>
+      <div class="tower tower--fill">
+        <p class="section-label chart-title stats-panel-label">Award Breakdown</p>
+        {{ season_stats_widget(award_breakdown, award_breakdown, show_scope_toggle=false) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="stats-section" id="racing-quality">
+    <h2 class="race-box-heading race-box-heading--pink">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.5 9 8 11 4.5-2 8-6 8-11V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      Racing Quality
+    </h2>
+    <div class="stats-split-grid">
+      <div class="standings-chart-card">
+        <p class="section-label chart-title">Incidents / Driver</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="incidents-per-driver-chart"></canvas>
+        </div>
+        <script type="application/json" id="incidents-per-driver-chart-data">{{ racing_quality.incidents_per_driver | tojson }}</script>
+      </div>
+      <div class="standings-chart-card">
+        <p class="section-label chart-title">P1-P2 Gap</p>
+        <div class="chart-canvas-wrap">
+          <canvas id="p1-p2-gap-chart"></canvas>
+        </div>
+        <script type="application/json" id="p1-p2-gap-chart-data">{{ racing_quality.p1_p2_gap | tojson }}</script>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats-section" id="league-rankings">
+    <h2 class="race-box-heading race-box-heading--silver">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 21V13M4 13h4v8M10 21V9M10 9h4v12M16 21v-5M16 16h4v5"/></svg>
+      League Rankings
+    </h2>
+    {% set sort_icon %}<span class="league-rankings-table__sort-icon"></span>{% endset %}
+    <div class="tower">
+      <div class="league-rankings-table__scroll">
+        <table class="session-results-table league-rankings-table" data-sortable>
+          <thead>
+            <tr>
+              <th data-sort-key="display_name" data-sort-type="string">Driver {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="starts" data-sort-type="number">Starts {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="wins" data-sort-type="number" data-sort-active data-sort-dir="desc">Wins {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="top5" data-sort-type="number">Top 5 {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="top10" data-sort-type="number">Top 10 {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="win_pct" data-sort-type="number">Win % {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="avg_finish" data-sort-type="number">Avg Finish {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="poles" data-sort-type="number">Poles {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="avg_inc" data-sort-type="number">Avg Inc {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="laps_led" data-sort-type="number">Laps Led {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="fastest_laps" data-sort-type="number">Fastest Laps {{ sort_icon | safe }}</th>
+              <th class="session-results-table__num" data-sort-key="dnfs" data-sort-type="number">DNFs {{ sort_icon | safe }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in league_rankings %}
+              <tr
+                data-display_name="{{ row.display_name }}"
+                data-starts="{{ row.starts }}"
+                data-wins="{{ row.wins }}"
+                data-top5="{{ row.top5 }}"
+                data-top10="{{ row.top10 }}"
+                data-win_pct="{{ row.win_pct }}"
+                data-avg_finish="{{ row.avg_finish if row.avg_finish is not none else '' }}"
+                data-poles="{{ row.poles }}"
+                data-avg_inc="{{ row.avg_inc if row.avg_inc is not none else '' }}"
+                data-laps_led="{{ row.laps_led }}"
+                data-fastest_laps="{{ row.fastest_laps }}"
+                data-dnfs="{{ row.dnfs }}"
+              >
+                <td>
+                  {% if row.participant_id %}<a href="/formula-tour/drivers/{{ row.participant_id }}">{% endif %}
+                  {{ row.display_name }}{% if row.car_number %} #{{ row.car_number }}{% endif %}
+                  {% if row.participant_id %}</a>{% endif %}
+                </td>
+                <td class="session-results-table__num">{{ row.starts }}</td>
+                <td class="session-results-table__num">{{ row.wins }}</td>
+                <td class="session-results-table__num">{{ row.top5 }}</td>
+                <td class="session-results-table__num">{{ row.top10 }}</td>
+                <td class="session-results-table__num">{{ row.win_pct }}%</td>
+                <td class="session-results-table__num">{{ "P" ~ row.avg_finish if row.avg_finish is not none else "—" }}</td>
+                <td class="session-results-table__num">{{ row.poles }}</td>
+                <td class="session-results-table__num">{{ row.avg_inc if row.avg_inc is not none else "—" }}</td>
+                <td class="session-results-table__num">{{ row.laps_led }}</td>
+                <td class="session-results-table__num">{{ row.fastest_laps }}</td>
+                <td class="session-results-table__num">{{ row.dnfs }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}
+  <script src="https://unpkg.com/chart.js@4.4.4/dist/chart.umd.js"></script>
+  <script src="/static/js/stats_charts.js"></script>
+  <script src="/static/js/season_stats.js"></script>
+  <script src="/static/js/league_rankings_table.js"></script>
+{% endblock %}

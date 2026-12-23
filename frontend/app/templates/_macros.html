@@ -400,17 +400,25 @@
   {% endif %}
 {% endmacro %}
 
-{% macro season_stats_widget(season_tallies, all_time_tallies) %}
-  {# Completed-results-page-only box: how many races each driver has won
-     each of the seven awards this season (compute_season_award_tallies),
-     with a Season/All-time toggle and a client-side-paginated ranked
-     list per award category (season_stats.js drives the tab/scope/page
+{% macro season_stats_widget(season_tallies, all_time_tallies, show_scope_toggle=true) %}
+  {# Results-page box: how many races each driver has won each of the
+     seven awards this season (compute_season_award_tallies), with a
+     Season/All-time toggle and a client-side-paginated ranked list per
+     award category (season_stats.js drives the tab/scope/page
      switching — every scope+category combination is rendered up front
-     so the page works even before JS runs; JS just hides the rest).
+     so the box works even before JS runs; JS just hides the rest).
      Most Wins leads the list (category_meta order drives both tab order
      and which panel is active by default — see season_stats_widget's
      loop.first checks below), since it's the category people look for
-     first. #}
+     first.
+
+     The Stats page's Results and Achievements section reuses this same
+     widget league-wide, with no Season/All-time choice to make — it
+     passes show_scope_toggle=false and the same (already all-time)
+     tallies for both season_tallies and all_time_tallies, so only the
+     "season"-scoped panels are rendered (season_stats.js's own
+     activeScope always starts on "season" and never changes without
+     the toggle buttons this mode omits). #}
   {% set category_meta = [
     {"category": "most_wins", "label": "Most Wins", "color": "orange", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3l3.5 7M17 3l-3.5 7"/><circle cx="12" cy="15" r="5.5"/></svg>'},
     {"category": "cleanest_drive", "label": "Cleanest Drive", "color": "green", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'},
@@ -420,7 +428,7 @@
     {"category": "most_consistent", "label": "Most Consistent", "color": "teal", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 3h10"/><path d="M4 9l3-5 3 5a3 3 0 0 1-6 0Z"/><path d="M14 9l3-5 3 5a3 3 0 0 1-6 0Z"/></svg>'},
     {"category": "positions_gained", "label": "Positions Gained", "color": "blue", "icon": '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c3 2 4 6 4 10 0 2-1 4-2 5l-2 2-2-2c-1-1-2-3-2-5 0-4 1-8 4-10Z"/><circle cx="12" cy="9" r="1.5"/><path d="M9 16l-2 4M15 16l2 4"/></svg>'},
   ] %}
-  {% set tallies_by_scope = {"season": season_tallies, "all_time": all_time_tallies} %}
+  {% set tallies_by_scope = {"season": season_tallies, "all_time": all_time_tallies} if show_scope_toggle else {"season": season_tallies} %}
   <div class="season-stats">
     <div class="season-stats__tabs" role="tablist">
       {% for meta in category_meta %}
@@ -456,10 +464,12 @@
       {% endfor %}
     </div>
     <div class="season-stats__footer">
-      <div class="season-stats__scope-tabs" role="tablist">
-        <button type="button" class="season-stats__scope-btn season-stats__scope-btn--active" data-scope="season">Season</button>
-        <button type="button" class="season-stats__scope-btn" data-scope="all_time">All time</button>
-      </div>
+      {% if show_scope_toggle %}
+        <div class="season-stats__scope-tabs" role="tablist">
+          <button type="button" class="season-stats__scope-btn season-stats__scope-btn--active" data-scope="season">Season</button>
+          <button type="button" class="season-stats__scope-btn" data-scope="all_time">All time</button>
+        </div>
+      {% endif %}
       <div class="season-stats__pager">
         <button type="button" class="season-stats__pager-btn" data-dir="prev" aria-label="Previous page">‹</button>
         <span class="season-stats__pager-label"></span>

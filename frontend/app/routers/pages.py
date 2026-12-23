@@ -29,6 +29,14 @@ from app.services.f1_schedule import (
     list_seasons_with_sim_results,
     track_short_name,
 )
+from app.services.league_stats import (
+    compute_award_breakdown,
+    compute_league_performance_stats,
+    compute_league_rankings,
+    compute_participation_stats,
+    compute_podium_counts,
+    compute_racing_quality_stats,
+)
 from app.services.participants import (
     CAR_NUMBER_COUNT,
     CAR_NUMBER_RESERVED,
@@ -173,6 +181,22 @@ def formula_tour_how_it_works(request: Request):
 def signups(request: Request):
     # Placeholder — linked from the nav's Racing dropdown, content TBD.
     return templates.TemplateResponse(request, "signups.html", {})
+
+
+@router.get("/stats")
+def stats(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "stats.html",
+        {
+            "league_performance": compute_league_performance_stats(),
+            "participation": compute_participation_stats(),
+            "podium_counts": compute_podium_counts(),
+            "award_breakdown": compute_award_breakdown(),
+            "racing_quality": compute_racing_quality_stats(),
+            "league_rankings": compute_league_rankings(),
+        },
+    )
 
 
 @router.get("/series/formula-tour")

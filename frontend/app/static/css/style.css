@@ -3876,6 +3876,145 @@ a.race-card:focus-visible {
   margin-top: var(--space-5);
 }
 
+/* Stats page (stats.html) — a stack of placeholder sections, each its
+   own heading + .tower, same rhythm as the rest of the site: the first
+   section relies on .results-toolbar-row's own margin-bottom, and each
+   section after that gets the standard var(--space-5) gap. */
+.stats-section + .stats-section {
+  margin-top: var(--space-5);
+}
+
+/* League Performance's KPI tiles (stats.html) — a new small card
+   component, distinct from .driver-stat (which is unbordered and
+   lives directly inside a .tower): each tile sits one shade lighter
+   (--color-surface-raised) than the .tower panel housing the whole
+   grid, so they read as inset cards rather than floating directly on
+   the page background. --kpi-color (set inline per tile) tints just
+   the icon, echoing the jump-nav/heading color-per-topic convention
+   elsewhere on this page without recoloring the whole card. */
+.kpi-tower {
+  padding: var(--space-4);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-3);
+}
+
+.kpi-card {
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  padding: var(--space-3);
+}
+
+.kpi-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.kpi-card__label {
+  font-size: 0.85rem;
+  color: var(--color-text-dim);
+}
+
+.kpi-card__icon {
+  display: flex;
+  color: var(--kpi-color, var(--color-text-dim));
+  flex-shrink: 0;
+}
+
+.kpi-card__value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.kpi-card__desc {
+  margin: var(--space-1) 0 0 0;
+  font-size: 0.8rem;
+  color: var(--color-text-dim);
+}
+
+@media (max-width: 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Shared two-panel layout for stats.html's sections that pair a chart
+   card with another visual side by side (Participation's Unique
+   Participation + Participation Rank; Results and Achievements'
+   Podium Count + Award Breakdown). */
+.stats-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.stats-split-grid .standings-chart-card,
+.stats-split-grid .tower {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .stats-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A plain .tower has no padding of its own (its children supply their
+   own — see e.g. .season-stats__tabs below), so a bare label dropped
+   directly inside one (like Award Breakdown's, sitting over a reused
+   season_stats_widget) needs its own padding rather than relying on a
+   parent card's. */
+.stats-panel-label {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+/* League Rankings table (stats.html) — reuses .session-results-table's
+   base row/cell styling, same horizontal-scroll fallback as the race
+   results page's own tables (.race-row-results__scroll) for narrow
+   viewports. */
+.league-rankings-table__scroll {
+  overflow-x: auto;
+}
+
+.league-rankings-table th[data-sort-key] {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.league-rankings-table th[data-sort-key]:hover {
+  color: var(--color-text);
+}
+
+.league-rankings-table__sort-icon {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 2px;
+  color: var(--color-text-dim);
+  opacity: 0.5;
+}
+
+.league-rankings-table th[data-sort-active] .league-rankings-table__sort-icon {
+  color: var(--color-accent);
+  opacity: 1;
+}
+
 .race-box-heading--blue {
   color: var(--color-accent-blue);
 }
