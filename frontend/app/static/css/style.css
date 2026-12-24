@@ -47,6 +47,11 @@
    than snapping straight there. */
 html {
   scroll-behavior: smooth;
+  /* The actual root scrolling element in most browsers is html, not
+     body — overflow-x: hidden on body alone (see body's own rule
+     below) doesn't reliably block page-level horizontal scroll by
+     itself; both need it. */
+  overflow-x: hidden;
 }
 
 /* Any element also styled with `display` needs this to keep [hidden]
@@ -74,6 +79,20 @@ body {
   -webkit-font-smoothing: antialiased;
   position: relative;
   z-index: 0;
+  /* .ft-hero/.ft-hero-accent's full-bleed breakout (width: 100vw;
+     margin-left: calc(50% - 50vw), present on nearly every page's hero)
+     is the standard trick for escaping main's centered/padded column,
+     but 100vw measures the raw window width while main's own
+     percentage-based layout excludes the vertical scrollbar's width —
+     on any page tall enough to need one, that mismatch overshoots the
+     true viewport edge by the scrollbar's width and forces page-wide
+     horizontal scroll. Nothing on this site is meant to scroll
+     horizontally at the page level (wide tables get their own internal
+     overflow-x: auto wrappers), so this is a safe, standard backstop
+     for that specific, deliberate full-bleed pattern — not a mask over
+     an unconstrained-content bug, which should be fixed at its source
+     instead (see e.g. .race-results-cell's min-width: 0). */
+  overflow-x: hidden;
 }
 
 /* Subtle dot-grid texture behind the page content — small low-contrast
@@ -1994,6 +2013,7 @@ main.main--xwide {
 
 .ft-hero__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: calc(var(--space-5) * 2);
 }
@@ -2214,6 +2234,8 @@ main.main--xwide {
   border: 1px solid var(--color-rule);
   border-radius: 4px;
   background: var(--color-surface);
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* .results-pickers keeps its own margin-bottom everywhere else (the
@@ -2235,6 +2257,12 @@ main.main--xwide {
   gap: var(--space-1);
   overflow-x: auto;
   scrollbar-width: thin;
+  /* A flex item's default min-width is auto (its content's own intrinsic
+     width), which silently defeats overflow-x: auto above — the item
+     just grows wider than its flex container instead of scrolling
+     internally. Phones with 5+ jump-nav links (e.g. stats.html) were
+     forcing the whole page to scroll horizontally because of this. */
+  min-width: 0;
 }
 
 .results-jump-nav__link {
@@ -3449,6 +3477,15 @@ a.race-card:focus-visible {
 .race-results-cell {
   display: flex;
   flex-direction: column;
+  /* A grid item's automatic minimum width defaults to its content's
+     min-content size, which here means a deeply-nested wide table (its
+     own overflow-x: auto scroll wrapper notwithstanding — that only
+     exempts the scroll wrapper itself, not this ancestor grid item) was
+     forcing the whole .race-results-grid column — and every cell
+     sharing that column's track width, including ones with properly
+     responsive content like the podium row — out past the phone
+     viewport. */
+  min-width: 0;
 }
 
 .race-results-grid .tower {
@@ -6066,6 +6103,28 @@ button.race-rsvp-group.race-rsvp-group--active {
   .nav-dropdown__menu--right {
     left: 0;
     right: auto;
+  }
+
+  /* Critical: the Racing mega-menu's two side-by-side columns (link
+     list + series card) need ~360px, but the trigger that opens it can
+     land anywhere along the now-wrapped nav row — left-anchoring it to
+     the trigger's own left edge (the default, correct for a trigger
+     near the left of a wide screen) can run it well past a narrow
+     phone's right edge instead. Stack the columns (so it's as narrow
+     as any other single-column dropdown) and center it under the
+     trigger rather than left-anchoring, clamped to the viewport width
+     so it can never exceed it regardless of where the trigger landed. */
+  .nav-dropdown__menu--mega {
+    flex-direction: column;
+    min-width: 220px;
+    max-width: calc(100vw - 2 * var(--space-3));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .nav-dropdown__mega-col + .nav-dropdown__mega-col {
+    border-left: none;
+    border-top: 1px solid var(--color-rule);
   }
 }
 
