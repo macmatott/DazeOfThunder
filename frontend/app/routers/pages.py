@@ -9,7 +9,6 @@ from postgrest.exceptions import APIError
 from app.services.constructor_draft import get_pairs
 from app.services.draft import (
     CONSTRUCTOR_LOGOS,
-    LEAGUE_TIMEZONE,
     car_image_url_for_team,
     color_for_team,
     compute_draft_countdown,
@@ -122,23 +121,6 @@ async def dashboard(request: Request):
         sim_details_by_round = await asyncio.to_thread(get_sim_session_details_by_round, season_id)
         next_race_results_uploaded = next_race["round_number"] in sim_details_by_round
 
-    # The real F1 race — separate from the sim race above (same round,
-    # same day, just earlier in the day: the sim race runs that same
-    # Sunday evening, after the real race). Jolpica
-    # gives every round a real start time, past and future, so this is
-    # actual data, not an assumed one like the team event's 6 PM.
-    # Converted to the league's own Eastern timezone (same as the sim
-    # race and team event targets) rather than left in Jolpica's raw
-    # UTC — the countdown math itself doesn't change (a duration is the
-    # same regardless of which timezone the two ends are expressed in),
-    # but this keeps all three targets consistently Eastern-anchored.
-    next_f1_countdown = None
-    next_f1_countdown_target = None
-    if next_race:
-        f1_race_datetime_et = next_race["race_datetime"].astimezone(LEAGUE_TIMEZONE)
-        next_f1_countdown = compute_draft_countdown(f1_race_datetime_et, now)
-        next_f1_countdown_target = f1_race_datetime_et.isoformat()
-
     # list_upcoming_events already attaches countdown/countdown_target to
     # every event (see team_events.py::event_countdown_target) — the
     # same 6 PM ET convention the /schedule page's own next-event card
@@ -156,8 +138,6 @@ async def dashboard(request: Request):
             "next_race": next_race,
             "next_race_countdown": next_race_countdown,
             "next_race_results_uploaded": next_race_results_uploaded,
-            "next_f1_countdown": next_f1_countdown,
-            "next_f1_countdown_target": next_f1_countdown_target,
             "next_team_event": next_team_event,
             "next_team_event_countdown": next_team_event_countdown,
             "next_team_event_countdown_target": next_team_event_countdown_target,

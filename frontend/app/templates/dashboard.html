@@ -135,7 +135,7 @@
         </div>
       {% endif %}
     </div>
-    {% if next_race and (next_race.track_image_url or next_race_countdown or next_f1_countdown) %}
+    {% if next_race and (next_race.track_image_url or next_race_countdown) %}
       <div class="stat-card__middle">
         {% if next_race.track_image_url %}
           <span class="race-track__image{% if next_race_bg %} race-track__image--logo-only{% endif %}" style="background-image: url('{{ next_race.track_image_url }}')"></span>
@@ -146,17 +146,7 @@
               next_race_countdown,
               next_race.sim_datetime.isoformat(),
               ["days", "hours", "minutes", "seconds"],
-              soon_label=("Sim Race Complete" if next_race_results_uploaded else "Starting any moment"),
-              heading="Sim Race"
-            ) }}
-          {% endif %}
-          {% if next_f1_countdown %}
-            {{ stat_card_countdown(
-              next_f1_countdown,
-              next_f1_countdown_target,
-              ["days", "hours", "minutes", "seconds"],
-              soon_label="Starting any moment",
-              heading="F1 Race"
+              soon_label=("Sim Race Complete" if next_race_results_uploaded else "Starting any moment")
             ) }}
           {% endif %}
         </div>
