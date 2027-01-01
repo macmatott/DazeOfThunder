@@ -217,20 +217,18 @@ def _enrich_with_rsvps(events: list[dict], viewer_participant_id: str | None) ->
     return events
 
 
-def list_upcoming_events(viewer_participant_id: str | None = None) -> list[dict]:
+def list_upcoming_events(viewer_participant_id: str | None = None, year: int | None = None) -> list[dict]:
     """Events that haven't fully ended yet (end_date >= today), ascending
     by start_date — see _enrich_with_rsvps for the per-event fields this
-    attaches."""
+    attaches. `year` (by start_date) scopes this to /schedule's year
+    picker, same role `season` plays on the Formula Tour schedule page —
+    omit it for the unfiltered, truly-next-overall event."""
     client = admin_client()
     today = date.today().isoformat()
-    events = (
-        client.table("team_events")
-        .select(_SELECT_WITH_RSVPS)
-        .gte("end_date", today)
-        .order("start_date")
-        .execute()
-        .data
-    )
+    query = client.table("team_events").select(_SELECT_WITH_RSVPS).gte("end_date", today)
+    if year is not None:
+        query = query.gte("start_date", f"{year}-01-01").lte("start_date", f"{year}-12-31")
+    events = query.order("start_date").execute().data
     events = _enrich_with_rsvps(events, viewer_participant_id)
     # Already ascending by start_date, so the first row is the soonest
     # — highlighted on /schedule the same way ft_schedule.html marks
@@ -240,22 +238,31 @@ def list_upcoming_events(viewer_participant_id: str | None = None) -> list[dict]
     return events
 
 
-def list_past_events(viewer_participant_id: str | None = None) -> list[dict]:
+def list_past_events(viewer_participant_id: str | None = None, year: int | None = None) -> list[dict]:
     """Events that have fully ended (end_date < today), chronological
     (oldest first) — shown as a read-only history section above the
     upcoming list on /schedule (no RSVP buttons; the picks made while
-    it was still upcoming are still shown)."""
+    it was still upcoming are still shown). Same `year` filter as
+    list_upcoming_events."""
     client = admin_client()
     today = date.today().isoformat()
-    events = (
-        client.table("team_events")
-        .select(_SELECT_WITH_RSVPS)
-        .lt("end_date", today)
-        .order("start_date")
-        .execute()
-        .data
-    )
+    query = client.table("team_events").select(_SELECT_WITH_RSVPS).lt("end_date", today)
+    if year is not None:
+        query = query.gte("start_date", f"{year}-01-01").lte("start_date", f"{year}-12-31")
+    events = query.order("start_date").execute().data
     return _enrich_with_rsvps(events, viewer_participant_id)
+
+
+def list_event_years() -> list[int]:
+    """Every calendar year that has at least one team event (by
+    start_date), descending, always including the current year even if
+    it has none yet — populates /schedule's year picker, the same role
+    _resolve_active_season plays for the Formula Tour schedule page."""
+    client = admin_client()
+    rows = client.table("team_events").select("start_date").execute().data
+    years = {date.fromisoformat(row["start_date"]).year for row in rows}
+    years.add(date.today().year)
+    return sorted(years, reverse=True)
 
 
 def _is_next_upcoming_event(event_id: str) -> bool:

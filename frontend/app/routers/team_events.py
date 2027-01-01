@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -5,6 +7,7 @@ from fastapi.templating import Jinja2Templates
 from app.services.team_events import (
     InvalidRsvpStatusError,
     get_event_with_rsvps,
+    list_event_years,
     list_past_events,
     list_upcoming_events,
     set_rsvp,
@@ -15,17 +18,19 @@ templates = Jinja2Templates(directory="app/templates")
 
 
 @router.get("/schedule")
-def schedule_page(request: Request):
+def schedule_page(request: Request, year: int | None = None):
     viewer_participant_id = None
     if request.state.current_user:
         viewer_participant_id = request.state.current_user.get("participant_id")
-    events = list_upcoming_events(viewer_participant_id)
-    past_events = list_past_events(viewer_participant_id)
-    # list_upcoming_events already marks the soonest event is_next=True
-    # and attaches its countdown/countdown_target — see
-    # team_events.py::event_countdown_target — for the page's own
-    # "Next Team Event" banner, same pattern as the Formula Tour
-    # schedule page's "Next Sim Race" one.
+    years = list_event_years()
+    selected_year = year if year in years else date.today().year
+    events = list_upcoming_events(viewer_participant_id, selected_year)
+    past_events = list_past_events(viewer_participant_id, selected_year)
+    # list_upcoming_events already marks the soonest event (within the
+    # selected year) is_next=True and attaches its countdown/
+    # countdown_target — see team_events.py::event_countdown_target —
+    # for the hero's own "Next Event" card, same pattern as the Formula
+    # Tour hero's "Next Race" one.
     next_event = next((e for e in events if e.get("is_next")), None)
     return templates.TemplateResponse(
         request,
@@ -35,6 +40,10 @@ def schedule_page(request: Request):
             "past_events": past_events,
             "can_rsvp": bool(viewer_participant_id),
             "next_event": next_event,
+            "years": years,
+            "selected_year": selected_year,
+            "completed_year_events": len(past_events),
+            "total_year_events": len(events) + len(past_events),
         },
     )
 

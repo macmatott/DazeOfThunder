@@ -788,10 +788,6 @@ main.main--xwide {
   text-align: center;
 }
 
-.team-events-intro {
-  text-align: center;
-}
-
 .standings-intro,
 .profile-intro,
 .admin-intro,
@@ -2051,6 +2047,42 @@ main.main--xwide {
   width: 100%;
   height: 56px;
   margin: 0 auto var(--space-2) auto;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* Team Events' Next Event card shows both the track's own logo and the
+   event's uploaded special-event badge side by side — .ft-hero__card-
+   track's own width:100% (above) is fine on its own (Formula Tour's
+   Next Race card), but here it needs to share the row with a sibling
+   logo instead. */
+.ft-hero__card-logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.ft-hero__card-logos .ft-hero__card-track {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.ft-hero__card-logos-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-rule);
+}
+
+.ft-hero__card-event-logo {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 68px;
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
@@ -5483,34 +5515,6 @@ a.your-season-card__form-row:focus-visible {
 .event-card--next {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 1px var(--color-accent);
-}
-
-.past-events-toggle {
-  margin-bottom: var(--space-5);
-}
-
-.past-events-toggle > summary {
-  cursor: pointer;
-  list-style: none;
-}
-
-.past-events-toggle > summary::-webkit-details-marker {
-  display: none;
-}
-
-.past-events-toggle > summary::before {
-  content: "▸";
-  display: inline-block;
-  width: 1em;
-  transition: transform 0.15s ease;
-}
-
-.past-events-toggle[open] > summary::before {
-  transform: rotate(90deg);
-}
-
-.past-events-toggle .event-card-list {
-  margin-top: var(--space-3);
 }
 
 /* Track's bundled background photo plus a dark gradient scrim so text
