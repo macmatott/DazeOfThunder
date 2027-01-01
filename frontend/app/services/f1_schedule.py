@@ -25,7 +25,7 @@ from pathlib import Path
 from app.db.supabase_client import admin_client, public_client
 from app.services.constructor_draft import get_pairs
 from app.services.draft import LEAGUE_TIMEZONE, get_season_id
-from app.services.driver_photos import slugify_name
+from app.services.driver_photos import track_art_slug
 
 TRACK_IMAGE_DIR = Path(__file__).resolve().parent.parent / "static" / "img" / "tracks"
 
@@ -310,7 +310,7 @@ def track_image_url(iracing_track: str | None) -> str | None:
     if not iracing_track:
         return None
     track_name, _ = _split_track_name(iracing_track)
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}.png").is_file():
         return None
     return f"/static/img/tracks/{slug}.png"
@@ -327,7 +327,7 @@ def track_background_url(iracing_track: str | None) -> str | None:
     if not iracing_track:
         return None
     track_name, _ = _split_track_name(iracing_track)
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}-bg.jpg").is_file():
         return None
     return f"/static/img/tracks/{slug}-bg.jpg"
@@ -344,7 +344,7 @@ def track_background_sharp_url(iracing_track: str | None) -> str | None:
     if not iracing_track:
         return None
     track_name, _ = _split_track_name(iracing_track)
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}-bg-sharp.jpg").is_file():
         return None
     return f"/static/img/tracks/{slug}-bg-sharp.jpg"
@@ -358,7 +358,7 @@ def track_map_url(iracing_track: str | None) -> str | None:
     if not iracing_track:
         return None
     track_name, _ = _split_track_name(iracing_track)
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}-map.png").is_file():
         return None
     return f"/static/img/tracks/{slug}-map.png"

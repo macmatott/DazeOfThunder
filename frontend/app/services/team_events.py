@@ -20,7 +20,7 @@ from pathlib import Path
 
 from app.db.supabase_client import admin_client
 from app.services.draft import LEAGUE_TIMEZONE, compute_draft_countdown
-from app.services.driver_photos import slugify_name
+from app.services.driver_photos import track_art_slug
 from app.services.team_event_results import get_team_event_results
 
 EVENT_IMAGE_BUCKET = "team-event-images"
@@ -81,7 +81,7 @@ def resolve_track_image_url(track_name: str | None) -> str | None:
     if that file exists in the bundled track art, else None."""
     if not track_name:
         return None
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}.png").is_file():
         return None
     return f"/static/img/tracks/{slug}.png"
@@ -94,7 +94,7 @@ def resolve_track_background_url(track_name: str | None) -> str | None:
     checked since most tracks don't have one yet."""
     if not track_name:
         return None
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}-bg.jpg").is_file():
         return None
     return f"/static/img/tracks/{slug}-bg.jpg"
@@ -110,7 +110,7 @@ def resolve_track_background_sharp_url(track_name: str | None) -> str | None:
     covered there (e.g. Mount Panorama) picks this up automatically."""
     if not track_name:
         return None
-    slug = slugify_name(track_name)
+    slug = track_art_slug(track_name)
     if not (TRACK_IMAGE_DIR / f"{slug}-bg-sharp.jpg").is_file():
         return None
     return f"/static/img/tracks/{slug}-bg-sharp.jpg"

@@ -30,3 +30,24 @@ def slugify_name(name: str) -> str:
 
 def driver_photo_url(full_name: str) -> str:
     return f"/static/img/drivers/{slugify_name(full_name)}.png"
+
+
+# Some iRacing track listings are effectively the same physical venue as
+# another under a different name (e.g. a "Combined"/full-course layout
+# name vs. the shorter name its own art was uploaded under) — rather than
+# uploading duplicate art for what's visually the same place, alias the
+# slug so the existing track's art resolves for both. Keyed by the
+# *already-slugified* name since that's what every track-art lookup
+# compares against.
+TRACK_ART_SLUG_ALIASES = {
+    "nurburgring-combined-gesamtstrecke": "nordschleife",
+}
+
+
+def track_art_slug(name: str) -> str:
+    """slugify_name(name), with TRACK_ART_SLUG_ALIASES applied — use this
+    instead of slugify_name directly when resolving bundled track art
+    (logo/background file lookups) so an aliased track name reuses
+    another track's uploaded art instead of needing its own duplicate."""
+    slug = slugify_name(name)
+    return TRACK_ART_SLUG_ALIASES.get(slug, slug)
