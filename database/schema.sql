@@ -391,6 +391,20 @@ create table public.team_event_results (
     finish_position int not null,
     start_position int not null,
     car_name text,
+    -- The actual number on the car for this one race (from the JSON's
+    -- livery.car_number) — not the same thing as participants.car_number,
+    -- which is that driver's own season-long personal number and often
+    -- differs from whatever number their car happened to race under here.
+    car_number text,
+    -- iRacing's own per-car team id/name for this session (team_id is
+    -- negative, iRacing's own convention) — a Team Event can field more
+    -- than one of our own crews at once (e.g. a 2027 enduro with both
+    -- "Daze of Thunder Alpha" and "Daze of Thunder Beta" entered), so
+    -- this is what groups co-drivers into the right car/team rather
+    -- than assuming every matched row shares one car. Null for an
+    -- export with no team concept (a solo-class session).
+    team_id int,
+    team_name text,
     laps_completed int not null default 0,
     incidents int not null default 0,
     average_lap_time text,

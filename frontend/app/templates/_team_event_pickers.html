@@ -1,0 +1,30 @@
+{# Year + Event quick-nav for the team event detail page (mirrors Formula
+   Tour's season + Grand Prix _results_pickers.html). Year always goes
+   back to the schedule list for that year (an event id from one year
+   has no guaranteed match in another) — Event jumps straight to that
+   event's own detail page ("All" goes back to the schedule list).
+
+   Context: years, event_year, year_events, event always. #}
+{% if years %}
+  <div class="results-pickers">
+    <form method="get" action="/schedule" class="results-picker-form">
+      <select name="year" class="round-jump" aria-label="Year" onchange="this.form.submit()">
+        {% for y in years %}
+          <option value="{{ y }}"{% if y == event_year %} selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% if year_events %}
+      <select
+        class="round-jump"
+        aria-label="Event"
+        onchange="window.location.href = this.value || '/schedule?year={{ event_year }}'"
+      >
+        <option value="">All</option>
+        {% for ev in year_events %}
+          <option value="/schedule/{{ ev.id }}"{% if ev.id == event.id %} selected{% endif %}>{{ ev.title }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </div>
+{% endif %}

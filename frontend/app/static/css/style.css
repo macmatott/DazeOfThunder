@@ -3525,9 +3525,43 @@ a.race-card:focus-visible {
   flex: 1;
 }
 
+/* The real session date we raced this event last year, plus which
+   split we were in and that split's own strength of field (both from
+   the JSON import, absent if we have no results logged) — pills rather
+   than plain dim text so they read clearly against the tower's dark
+   panel instead of disappearing into it. */
 .prior-season-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   padding: var(--space-3) var(--space-3) 0;
   margin-top: 0;
+}
+
+.prior-season-meta__date {
+  font-family: var(--font-data);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--color-text);
+}
+
+.prior-season-meta__pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.prior-season-meta__pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-accent);
 }
 
 .race-results-cell--full {
@@ -5669,6 +5703,150 @@ a.your-season-card__form-row:focus-visible {
   letter-spacing: 0.03em;
 }
 
+/* Event detail page's Car Classes section — one card per class the
+   event lists, rather than the plain text chips .car-class-tag shows
+   elsewhere. A class can have several specific car models (GT3 alone
+   has a dozen) — car_class_carousel.js slides .car-class-card__model
+   one at a time through the fixed-size viewport below, via the arrows,
+   so the grid's row heights stay put regardless of which/how many
+   models a class has (see team_events.py's CAR_CLASS_MODELS).
+   flex-wrap (not grid) so a short last row (e.g. 1 card under a full
+   row of 3) centers on its own — grid's column tracks are shared
+   across every row, so a partial last row can't center independently
+   of the rows above it, but flexbox treats each wrapped line as its
+   own flex container. */
+.car-class-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* The card's whole background is the currently-shown car's own photo
+   (.car-class-card__model, painted full-bleed) — label/arrows/counter
+   are overlaid on top (position: relative/absolute, stacked above the
+   photo by document order) rather than sitting in surrounding card
+   padding beside a small thumbnail. */
+.car-class-card {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 280px;
+  max-width: 340px;
+  min-height: 230px;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+}
+
+/* The window clips to one car's width; the track inside it holds every
+   car side by side and slides via a JS-set transform (car_class_
+   carousel.js) — a real filmstrip rather than a show/hide toggle, so
+   prev/next animate as a directional slide instead of a hard cut. */
+.car-class-card__models-window {
+  position: absolute;
+  inset: 0;
+}
+
+.car-class-card__models-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.35s ease;
+}
+
+.car-class-card__model {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  flex-shrink: 0;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--color-surface-raised);
+}
+
+/* Dark at top (the class label sits there) and bottom (the car's own
+   name caption), lighter through the middle so the photo itself still
+   reads clearly rather than being washed out edge to edge. */
+.car-class-card__model-scrim {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    180deg,
+    rgba(10, 12, 18, 0.75) 0%,
+    rgba(10, 12, 18, 0.15) 30%,
+    rgba(10, 12, 18, 0.15) 65%,
+    rgba(10, 12, 18, 0.88) 100%
+  );
+}
+
+.car-class-card__name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #fff;
+}
+
+.car-class-card__label {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-3) var(--space-3) 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: #fff;
+}
+
+.car-class-card__arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(10, 12, 18, 0.55);
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.car-class-card__arrow:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.car-class-card__arrow--prev {
+  left: var(--space-2);
+}
+
+.car-class-card__arrow--next {
+  right: var(--space-2);
+}
+
+.car-class-card__counter {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  padding: 2px var(--space-2);
+  background: rgba(10, 12, 18, 0.55);
+  border-radius: 4px;
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  color: #fff;
+}
+
 .event-card__description {
   color: var(--color-text-dim);
   font-size: 0.95rem;
@@ -5676,7 +5854,20 @@ a.your-season-card__form-row:focus-visible {
   margin: var(--space-2) 0 0 0;
 }
 
+/* Click-through to the event's own detail page — an empty anchor
+   stretched over the whole card rather than wrapping the card's actual
+   content in an <a>, since the RSVP widget below is forms/buttons (can't
+   nest inside a link). Other-destination/interactive descendants
+   (the external link, the RSVP widget) sit above it via z-index. */
+.event-card__stretched-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
 .event-card__link {
+  position: relative;
+  z-index: 2;
   display: inline-block;
   margin-top: var(--space-2);
   font-size: 0.85rem;
@@ -5688,8 +5879,7 @@ a.your-season-card__form-row:focus-visible {
    photo even with the gradient. */
 .event-card--has-image .event-card__description,
 .event-card--has-image .event-card__track .tower__meta,
-.event-card--has-image .event-rsvp-group__label,
-.event-card--has-image .event-rsvp-group__name {
+.event-card--has-image .event-rsvp__label {
   color: rgba(255, 255, 255, 0.85);
 }
 
@@ -5699,29 +5889,39 @@ a.your-season-card__form-row:focus-visible {
   color: #fff;
 }
 
-.event-card--has-image .event-rsvp-btn {
-  background: rgba(10, 12, 18, 0.35);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: rgba(255, 255, 255, 0.85);
+/* Event card's compact "Are you racing?" RSVP widget — mirrors
+   .race-rsvp/.race-rsvp-btn's layout/CSS exactly (own class names,
+   since the two features' routes/statuses differ). */
+.event-rsvp {
+  position: relative;
+  z-index: 2;
+  margin-top: var(--space-3);
 }
 
-.event-card__rsvp-actions {
+.event-rsvp__label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-dim);
+  margin-bottom: var(--space-2);
+}
+
+.event-rsvp__actions {
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-4);
   flex-wrap: wrap;
 }
 
-.event-card__rsvp-actions form {
+.event-rsvp__actions form {
   margin: 0;
 }
 
 .event-rsvp-btn {
   padding: var(--space-2) var(--space-3);
-  background: none;
+  background: var(--color-surface-raised);
   border: 1px solid var(--color-rule);
   border-radius: 4px;
-  color: var(--color-text-dim);
+  color: var(--color-text);
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 0.85rem;
@@ -5730,47 +5930,150 @@ a.your-season-card__form-row:focus-visible {
 
 .event-rsvp-btn:hover {
   border-color: var(--color-accent);
-  color: var(--color-text);
-}
-
-.event-rsvp-btn--active.event-rsvp-btn--not-interested {
-  background: rgba(217, 99, 74, 0.15);
-  border-color: var(--color-negative);
-  color: var(--color-negative);
-}
-
-.event-rsvp-btn--active.event-rsvp-btn--interested {
-  background: rgba(34, 114, 241, 0.15);
-  border-color: var(--color-accent-blue);
-  color: var(--color-accent-blue);
 }
 
 .event-rsvp-btn--active.event-rsvp-btn--signed-up {
-  background: rgba(95, 184, 122, 0.15);
+  background: var(--color-positive);
   border-color: var(--color-positive);
+  color: var(--color-ground);
+}
+
+.event-rsvp-btn--active.event-rsvp-btn--interested {
+  background: var(--color-accent-blue);
+  border-color: var(--color-accent-blue);
+  color: var(--color-ground);
+}
+
+.event-rsvp-btn--active.event-rsvp-btn--not-interested {
+  background: var(--color-negative);
+  border-color: var(--color-negative);
+  color: var(--color-ground);
+}
+
+/* Event detail page's own stand-alone Race Participation Preview box —
+   .event-rsvp-groups, a single stacked column filling the cell's height
+   (mirrors .race-rsvp-groups), unlike the 3-column grid the old inline
+   card version used (that version's own wrapper, .event-card__rsvp-
+   groups, is gone now that the groups live only on the detail page). */
+.event-rsvp-groups {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.event-rsvp-groups form {
+  display: contents;
+}
+
+.event-rsvp-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  padding: var(--space-3);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.event-rsvp-group {
+  cursor: pointer;
+}
+
+button.event-rsvp-group:hover {
+  border-color: var(--color-accent);
+}
+
+button.event-rsvp-group.event-rsvp-group--active {
+  border-width: 2px;
+}
+
+.event-rsvp-group--signed-up {
+  border-color: var(--color-positive);
+  background: rgba(95, 184, 122, 0.22);
+}
+
+.event-rsvp-group--interested {
+  border-color: var(--color-accent-blue);
+  background: rgba(34, 114, 241, 0.22);
+}
+
+.event-rsvp-group--not-interested {
+  border-color: var(--color-negative);
+  background: rgba(217, 99, 74, 0.22);
+}
+
+.event-rsvp-group--signed-up.event-rsvp-group--active {
+  background: rgba(95, 184, 122, 0.4);
+}
+
+.event-rsvp-group--interested.event-rsvp-group--active {
+  background: rgba(34, 114, 241, 0.4);
+}
+
+.event-rsvp-group--not-interested.event-rsvp-group--active {
+  background: rgba(217, 99, 74, 0.4);
+}
+
+.event-rsvp-group__header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-text);
+}
+
+.event-rsvp-group--signed-up .event-rsvp-group__icon,
+.event-rsvp-group--signed-up .event-rsvp-group__count {
   color: var(--color-positive);
 }
 
-.event-card__rsvp-groups {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-rule);
+.event-rsvp-group--interested .event-rsvp-group__icon,
+.event-rsvp-group--interested .event-rsvp-group__count {
+  color: var(--color-accent-blue);
+}
+
+.event-rsvp-group--not-interested .event-rsvp-group__icon,
+.event-rsvp-group--not-interested .event-rsvp-group__count {
+  color: var(--color-negative);
+}
+
+.event-rsvp-group__count {
+  font-family: var(--font-data);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .event-rsvp-group__label {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-text-dim);
-  margin-bottom: var(--space-1);
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .event-rsvp-group__name {
   font-size: 0.85rem;
   padding: 2px 0;
+  text-align: center;
+}
+
+.event-rsvp-group__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: var(--color-text);
+  text-align: center;
 }
 
 /* Race RSVP — Schedule page's Next Race card + the results/preview
@@ -6070,6 +6373,28 @@ button.race-rsvp-group.race-rsvp-group--active {
   color: var(--color-text-dim);
 }
 
+/* One of these precedes each team's own summary+driver tables when a
+   Team Event fields more than one of our crews at once (team_event_
+   results_table) — the iRacing team/car's own name, e.g. "Daze of
+   Thunder Alpha", plus the car they drove (team_results[0].car_name —
+   shared by every co-driver on that car). */
+.team-results-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--color-accent);
+}
+
+.team-results-car {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.team-results-divider {
+  border-top: 1px solid var(--color-rule);
+  margin: var(--space-3) 0;
+}
+
 .admin-event-edit__image-preview {
   display: block;
   width: 220px;
@@ -6271,12 +6596,6 @@ button.race-rsvp-group.race-rsvp-group--active {
     padding: var(--space-3);
   }
 
-  /* Team Events: built mobile-aware from the start (new content, not a
-     retrofit) — RSVP status groups stack instead of squeezing into 3
-     narrow columns. */
-  .event-card__rsvp-groups {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ── Car Numbers page ────────────────────────────────────── */

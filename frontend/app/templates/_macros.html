@@ -478,3 +478,96 @@
     </div>
   </div>
 {% endmacro %}
+
+{% macro team_event_results_table(team_results_by_team) %}
+  {# Our own crew's results at one Team Event — shared by the event card's
+     (past-tense) results dropdown and the event detail page's "Our
+     Results"/"Prior Year Event Results" boxes, so this markup (and its
+     is_fastest_lap/is_best_avg_lap/has_least_incidents flags from
+     get_team_event_results) only needs to exist in one place.
+
+     team_results_by_team (team_events.py's group_team_results_by_team)
+     is a list of {"team_name", "rows"} — starting in 2027 a Team Event
+     can field more than one of our own crews at once, so this renders
+     one summary + driver table per team rather than assuming a single
+     car. An export with no team concept (team_name null) renders one
+     untitled group, same look as before this existed. #}
+  {% for team in team_results_by_team %}
+    {% set team_results = team.rows %}
+    {% if team_results_by_team | length > 1 %}<div class="team-results-divider"></div>{% endif %}
+    {% set car_name = team_results[0].car_name %}
+    {% set car_number = team_results[0].car_number %}
+    {% if team.team_name or car_name %}
+      <div class="team-results-name">
+        {% if team.team_name %}{{ team.team_name }}{% endif %}
+        {% if team.team_name and car_name %} · {% endif %}
+        {% if car_name %}
+          <span class="team-results-car">{{ car_name }}{% if car_number %} <span class="number-badge">#{{ car_number }}</span>{% endif %}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+    {% set fastest_lap_driver = team_results | selectattr("is_fastest_lap") | first %}
+    {% set best_avg_lap_driver = team_results | selectattr("is_best_avg_lap") | first %}
+    {% set least_incidents_driver = team_results | selectattr("has_least_incidents") | first %}
+    <div class="team-summary-wrap">
+      <div class="team-summary-row team-summary-row--header">
+        <span>Qual</span>
+        <span>Finish</span>
+        <span>Laps</span>
+        <span>Inc</span>
+        <span>Fastest Lap</span>
+        <span>Best Avg Lap</span>
+        <span>Least Inc</span>
+      </div>
+      <div class="team-summary-row">
+        <span>P{{ team_results[0].start_position }}</span>
+        <span>P{{ finish_position_cell(team_results[0].start_position, team_results[0].finish_position) }}</span>
+        <span>{{ team_results | sum(attribute="laps_completed") }}</span>
+        <span>{{ team_results | sum(attribute="incidents") }}</span>
+        <span>
+          {% if fastest_lap_driver %}
+            {{ fastest_lap_driver.participants.display_name }}
+            <span class="tower__meta">{{ fastest_lap_driver.fastest_lap_time }}</span>
+          {% else %}
+            —
+          {% endif %}
+        </span>
+        <span>
+          {% if best_avg_lap_driver %}
+            {{ best_avg_lap_driver.participants.display_name }}
+            <span class="tower__meta">{{ best_avg_lap_driver.average_lap_time }}</span>
+          {% else %}
+            —
+          {% endif %}
+        </span>
+        <span>
+          {% if least_incidents_driver %}
+            {{ least_incidents_driver.participants.display_name }}
+            <span class="tower__meta">{{ least_incidents_driver.incidents }}</span>
+          {% else %}
+            —
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <div class="team-results-wrap">
+      <div class="team-results-row team-results-row--header">
+        <span>Driver</span>
+        <span>Laps</span>
+        <span>Inc</span>
+        <span>Fastest Lap</span>
+        <span>Avg Lap</span>
+      </div>
+      {% for r in team_results %}
+        <div class="team-results-row">
+          <span>{{ r.participants.display_name }}{% if r.participants.car_number %} <span class="number-badge">#{{ r.participants.car_number }}</span>{% endif %}{{ role_badge(r.participants.role) }}</span>
+          <span>{{ r.laps_completed }}</span>
+          <span>{{ r.incidents }}</span>
+          <span{% if r.is_fastest_lap %} class="team-results-row__fastest-lap"{% endif %}>{{ r.fastest_lap_time or "—" }}</span>
+          <span>{{ r.average_lap_time or "—" }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+{% endmacro %}

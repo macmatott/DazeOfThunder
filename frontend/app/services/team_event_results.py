@@ -23,14 +23,21 @@ cookie.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
 
 from app.db.supabase_client import admin_client
-from app.services.f1_schedule import _parse_lap_time_seconds
+from app.services.f1_schedule import _format_lap_seconds, _parse_lap_time_seconds, _tied_names
 from app.services.iracing_ingest import JsonParseError, match_participants, parse_event_json
 from app.services.participants import list_iracing_cust_id_lookup
 
-__all__ = ["JsonParseError", "get_team_event_results", "import_team_event_results"]
+__all__ = [
+    "JsonParseError",
+    "compute_team_event_track_records",
+    "get_team_event_results",
+    "group_team_results_by_team",
+    "import_team_event_results",
+]
 
 
 def _compute_class_standings(results: list[dict]) -> dict[int, dict]:
@@ -81,6 +88,9 @@ def import_team_event_results(
                 "finish_position": class_standings[r["iracing_cust_id"]]["finish_position"],
                 "start_position": class_standings[r["iracing_cust_id"]]["start_position"],
                 "car_name": r["car_name"],
+                "car_number": r["car_number"],
+                "team_id": r["team_id"],
+                "team_name": r["team_name"],
                 "laps_completed": r["laps_completed"],
                 "incidents": r["incidents"],
                 "average_lap_time": r["average_lap_time"],
@@ -145,14 +155,25 @@ def get_team_event_results(team_event_id: str) -> list[dict]:
     fewest incidents (has_least_incidents) — called out on the card,
     same "single best of our own crew" convention throughout, since
     this table only ever stores our own members' rows, never the whole
-    field."""
+    field. Scoped per team_id (see group_team_results_by_team) rather
+    than across every row: starting in 2027 a Team Event can field more
+    than one of our own crews, and "fastest lap" should mean fastest
+    within that crew's own car, not whichever of our cars happened to
+    be quicker.
+
+    Still returned as one flat list (each team's rows contiguous, teams
+    ordered best-finishing-first, same as before) so existing callers
+    that expect team_results[0] to be "our" top result (the session
+    metadata on it, or the card's headline finish) keep working even
+    when multiple teams are present — group_team_results_by_team is
+    what the detail page uses to actually split the display by team."""
     client = admin_client()
     rows = (
         client.table("team_event_results")
         .select(
-            "finish_position, start_position, car_name, laps_completed, incidents, "
-            "average_lap_time, fastest_lap_time, session_start_time, split_number, split_total, "
-            "strength_of_field, "
+            "finish_position, start_position, car_name, car_number, team_id, team_name, "
+            "laps_completed, incidents, average_lap_time, fastest_lap_time, session_start_time, "
+            "split_number, split_total, strength_of_field, "
             "participants:participants!team_event_results_participant_id_fkey(display_name, role, car_number)"
         )
         .eq("team_event_id", team_event_id)
@@ -161,8 +182,128 @@ def get_team_event_results(team_event_id: str) -> list[dict]:
         .data
     )
 
-    _mark_best(rows, time_field="fastest_lap_time", flag_field="is_fastest_lap")
-    _mark_best(rows, time_field="average_lap_time", flag_field="is_best_avg_lap")
-    _mark_least(rows, field="incidents", flag_field="has_least_incidents")
+    teams: dict[int | None, list[dict]] = {}
+    for row in rows:
+        teams.setdefault(row.get("team_id"), []).append(row)
 
-    return rows
+    ordered_rows: list[dict] = []
+    for team_rows in teams.values():
+        _mark_best(team_rows, time_field="fastest_lap_time", flag_field="is_fastest_lap")
+        _mark_best(team_rows, time_field="average_lap_time", flag_field="is_best_avg_lap")
+        _mark_least(team_rows, field="incidents", flag_field="has_least_incidents")
+        ordered_rows.extend(team_rows)
+
+    return ordered_rows
+
+
+def group_team_results_by_team(team_results: list[dict]) -> list[dict]:
+    """[{"team_name": ..., "rows": [...]}, ...] — partitions
+    get_team_event_results' flat rows into one entry per team/car, in
+    the same best-team-first order, for the event detail page's Our
+    Results / Prior Year Event Results boxes (team_event_results_table
+    macro) to render a separate summary + driver table per team instead
+    of assuming our crew only ever enters one car. A row with no
+    team_id (an export with no team concept, e.g. a solo-class session)
+    becomes its own single untitled group, same as the old behavior."""
+    groups: list[dict] = []
+    group_by_key: dict[int | None, dict] = {}
+    for row in team_results:
+        key = row.get("team_id")
+        group = group_by_key.get(key)
+        if group is None:
+            group = {"team_name": row.get("team_name"), "rows": []}
+            group_by_key[key] = group
+            groups.append(group)
+        group["rows"].append(row)
+    return groups
+
+
+def compute_team_event_track_records(track_name: str) -> dict | None:
+    """All-time records across every Team Event our crew has run at this
+    track (exact track_name match, same limitation as team_events.py's
+    get_track_facts/get_prior_year_event) — mirrors f1_schedule.py's
+    compute_track_records, but over team_event_results instead of
+    race_results, and with no Most Laps Led tile (laps_led isn't
+    collected for Team Events — see import_team_event_results). finish_
+    position here is already rank-within-car-class (see this module's
+    docstring), so "most wins" means most class wins, same as a Team
+    Event card's own P1 badge. None if we've never run this track as a
+    Team Event."""
+    client = admin_client()
+    event_rows = (
+        client.table("team_events").select("id, start_date").eq("track_name", track_name).execute().data
+    )
+    if not event_rows:
+        return None
+    year_by_event_id = {row["id"]: date.fromisoformat(row["start_date"]).year for row in event_rows}
+
+    result_rows = (
+        client.table("team_event_results")
+        .select(
+            "team_event_id, incidents, fastest_lap_time, average_lap_time, start_position, finish_position, "
+            "participants:participants!team_event_results_participant_id_fkey(display_name)"
+        )
+        .in_("team_event_id", list(year_by_event_id))
+        .execute()
+        .data
+    )
+    if not result_rows:
+        return None
+
+    all_results = [
+        {
+            "driver_name": r["participants"]["display_name"],
+            "incidents": r["incidents"],
+            "fastest_lap_time": r["fastest_lap_time"],
+            "average_lap_time": r["average_lap_time"],
+            "start_position": r["start_position"],
+            "finish_position": r["finish_position"],
+            "_year": year_by_event_id[r["team_event_id"]],
+        }
+        for r in result_rows
+    ]
+
+    fastest_lap = min(
+        (r for r in all_results if _parse_lap_time_seconds(r["fastest_lap_time"]) is not None),
+        key=lambda r: _parse_lap_time_seconds(r["fastest_lap_time"]),
+        default=None,
+    )
+    cleanest_drive = min(
+        (r for r in all_results if r["incidents"] is not None), key=lambda r: r["incidents"], default=None
+    )
+    gains = [
+        (r, r["start_position"] - r["finish_position"])
+        for r in all_results
+        if r["start_position"] is not None and r["finish_position"] is not None
+    ]
+    positions_gained, positions_gained_value = max(gains, key=lambda pair: pair[1], default=(None, None))
+
+    wins_by_driver: Counter[str] = Counter()
+    consistency_by_driver: dict[str, list[float]] = defaultdict(list)
+    for r in all_results:
+        if r["finish_position"] == 1:
+            wins_by_driver[r["driver_name"]] += 1
+        avg_seconds = _parse_lap_time_seconds(r["average_lap_time"])
+        fastest_seconds = _parse_lap_time_seconds(r["fastest_lap_time"])
+        if avg_seconds is not None and fastest_seconds is not None:
+            consistency_by_driver[r["driver_name"]].append(avg_seconds - fastest_seconds)
+
+    most_wins_count = max(wins_by_driver.values(), default=None)
+    most_wins_names = _tied_names(wins_by_driver, most_wins_count)
+    consistency_avgs = {name: sum(vals) / len(vals) for name, vals in consistency_by_driver.items()}
+    most_consistent_avg = min(consistency_avgs.values(), default=None)
+    most_consistent_names = _tied_names(consistency_avgs, most_consistent_avg)
+
+    return {
+        "fastest_lap": fastest_lap,
+        "fastest_lap_year": fastest_lap["_year"] if fastest_lap else None,
+        "cleanest_drive": cleanest_drive,
+        "cleanest_drive_year": cleanest_drive["_year"] if cleanest_drive else None,
+        "positions_gained": positions_gained,
+        "positions_gained_value": positions_gained_value,
+        "positions_gained_year": positions_gained["_year"] if positions_gained else None,
+        "most_wins_names": most_wins_names,
+        "most_wins_count": most_wins_count,
+        "most_consistent_names": most_consistent_names,
+        "most_consistent_value": _format_lap_seconds(most_consistent_avg),
+    }

@@ -187,6 +187,8 @@ def test_parse_event_json_maps_full_winner_row():
         "car_name": "FIA F4",
         "car_class": "Hosted All Cars Class",
         "car_class_id": 0,
+        "team_id": None,
+        "team_name": None,
         "car_number": "6",
         "status": "Running",
         "interval": "-00.000",
@@ -303,6 +305,21 @@ def test_parse_event_json_flattens_team_race_into_one_row_per_co_driver():
     # Per-driver stats aren't just copied from the car — each co-driver
     # has their own incident count.
     assert len({w["incidents"] for w in winners}) > 1
+
+
+def test_parse_event_json_team_race_rows_carry_team_id_and_name():
+    # team_event_results.py groups co-drivers into the right car/team by
+    # team_id — a Team Event can field more than one of our own crews,
+    # so this must survive flattening, and every co-driver on the same
+    # car must agree on both the id and the car's own display name
+    # (distinct from each driver's own iracing_display_name).
+    parsed = parse_event_json(TEAM_FIXTURE_PATH.read_bytes())
+    winners = [r for r in parsed["results"] if r["finish_position"] == 1]
+
+    assert len({w["team_id"] for w in winners}) == 1
+    assert len({w["team_name"] for w in winners}) == 1
+    assert winners[0]["team_id"] is not None
+    assert winners[0]["team_name"] != winners[0]["iracing_display_name"]
 
 
 def test_parse_event_json_multiclass_team_race_car_classes():

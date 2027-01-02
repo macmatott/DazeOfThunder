@@ -171,14 +171,22 @@ def _flatten_session_results(results: list[dict]) -> list[dict]:
     entry each. A TEAM race's own entries are keyed by team_id instead
     (car-level stats, no cust_id of its own) with a nested
     driver_results list — one entry per co-driver, each already shaped
-    exactly like a solo entry (same fields, its own cust_id, and the
-    whole crew shares the car's finish_position/interval/etc.).
+    exactly like a solo entry (same fields, its own cust_id and team_id,
+    and the whole crew shares the car's finish_position/interval/etc.).
     Flattening here means every downstream function only ever has to
-    handle the solo shape."""
+    handle the solo shape — the one thing a driver_results entry doesn't
+    already carry is the car/team's own display_name (that's the TEAM's
+    name for a team race, not to be confused with the per-driver
+    display_name already on each entry), so that's copied down from the
+    parent row as team_name for team_event_results.py's per-team
+    grouping."""
     flat = []
     for row in results:
         driver_results = row.get("driver_results")
-        flat.extend(driver_results) if driver_results is not None else flat.append(row)
+        if driver_results is not None:
+            flat.extend({**d, "team_name": row.get("display_name")} for d in driver_results)
+        else:
+            flat.append(row)
     return flat
 
 
@@ -312,10 +320,14 @@ def _parse_result_row_json(row: dict, *, leader_laps: int, qualify_lookup: dict[
         "start_position": row["starting_position"] + 1,
         "car_name": row.get("car_name"),
         "car_class": row.get("car_class_name"),
-        # Not a race_results column — carried through only for
-        # team_event_results.py's per-class ranking, dropped before the
-        # race_results insert via RACE_RESULT_COLUMNS.
+        # Not race_results columns — carried through only for
+        # team_event_results.py (per-class ranking, and per-team
+        # grouping when one of our entrants co-drives with others under
+        # an iRacing team/car), dropped before the race_results insert
+        # via RACE_RESULT_COLUMNS.
         "car_class_id": row.get("car_class_id"),
+        "team_id": row.get("team_id"),
+        "team_name": row.get("team_name"),
         "car_number": (row.get("livery") or {}).get("car_number"),
         "status": row["reason_out"],
         "interval": _format_interval(

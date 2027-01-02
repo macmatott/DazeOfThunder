@@ -1,9 +1,15 @@
-{# One event's full card — image, title, date, description, RSVP
-   buttons, and the three status groups. Included (looped) by
-   schedule.html and returned directly by the RSVP POST route
-   (hx-target scoped to #event-{{ event.id }}), so it must stay
-   self-contained (no base.html deps), same rule as the draft partials. #}
-{% from "_macros.html" import finish_position_cell, role_badge %}
+{# One event's full card — image, title, date, description, and the
+   compact "Are you racing?" RSVP widget. The whole card is a link to
+   its own detail page (/schedule/{{ event.id }}, team_event_detail.html)
+   for the Race Participation Preview cards, Track Details, Prior Year
+   Events Results, and Team Event Records — same "small widget on the
+   list, full cards on the detail page" split as the Formula Tour
+   schedule vs. results pages. Included (looped) by schedule.html and
+   returned directly by the RSVP POST route (hx-target scoped to
+   #event-rsvp-{{ event.id }}, just the widget — not the whole card, so
+   clicking a button doesn't re-fetch/replace the stretched link too),
+   so it must stay self-contained (no base.html deps), same rule as the
+   draft partials. #}
 {# Sharp (unblurred) track photo for anything not yet run, blurred for
    anything already run — same rule as the Formula Tour schedule page,
    see f1_schedule.py's track_background_sharp_url. is_past comes from
@@ -15,6 +21,11 @@
     <span class="event-card__scrim"></span>
   {% endif %}
   <div class="event-card__body">
+    {# Empty, absolutely-positioned over the whole card ("stretched
+       link") rather than wrapping the card's own content in an <a> —
+       the RSVP buttons below are forms/buttons, which can't nest inside
+       a link. Elevated above this via z-index instead. #}
+    <a class="event-card__stretched-link" href="/schedule/{{ event.id }}" aria-label="{{ event.title }} details"></a>
     <div class="event-card__header">
       <div class="event-card__header-left">
         <div class="event-card__title">{{ event.title }}</div>
@@ -70,120 +81,8 @@
       <a href="{{ event.external_link }}" target="_blank" rel="noopener noreferrer" class="event-card__link">Event details ↗</a>
     {% endif %}
 
-    {% if can_rsvp %}
-      <div class="event-card__rsvp-actions">
-        <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-{{ event.id }}" hx-swap="outerHTML">
-          <input type="hidden" name="status" value="signed_up">
-          <button type="submit" class="event-rsvp-btn event-rsvp-btn--signed-up{% if event.viewer_status == 'signed_up' %} event-rsvp-btn--active{% endif %}">
-            Sign me up!
-          </button>
-        </form>
-        <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-{{ event.id }}" hx-swap="outerHTML">
-          <input type="hidden" name="status" value="interested">
-          <button type="submit" class="event-rsvp-btn event-rsvp-btn--interested{% if event.viewer_status == 'interested' %} event-rsvp-btn--active{% endif %}">
-            Interested
-          </button>
-        </form>
-        <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-{{ event.id }}" hx-swap="outerHTML">
-          <input type="hidden" name="status" value="not_interested">
-          <button type="submit" class="event-rsvp-btn event-rsvp-btn--not-interested{% if event.viewer_status == 'not_interested' %} event-rsvp-btn--active{% endif %}">
-            Not Interested
-          </button>
-        </form>
-      </div>
-    {% endif %}
-
     {% if not is_past %}
-      <div class="event-card__rsvp-groups">
-        <div class="event-rsvp-group">
-          <div class="event-rsvp-group__label">Sign me up! ({{ event.rsvps_by_status.signed_up | length }})</div>
-          {% for p in event.rsvps_by_status.signed_up %}
-            <div class="event-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
-          {% endfor %}
-        </div>
-        <div class="event-rsvp-group">
-          <div class="event-rsvp-group__label">Interested ({{ event.rsvps_by_status.interested | length }})</div>
-          {% for p in event.rsvps_by_status.interested %}
-            <div class="event-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
-          {% endfor %}
-        </div>
-        <div class="event-rsvp-group">
-          <div class="event-rsvp-group__label">Not Interested ({{ event.rsvps_by_status.not_interested | length }})</div>
-          {% for p in event.rsvps_by_status.not_interested %}
-            <div class="event-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
-          {% endfor %}
-        </div>
-      </div>
-    {% endif %}
-
-    {% if event.team_results %}
-      <details class="team-results-toggle">
-        <summary>Our Results ({{ event.team_results | length }})</summary>
-
-        {% set fastest_lap_driver = event.team_results | selectattr("is_fastest_lap") | first %}
-        {% set best_avg_lap_driver = event.team_results | selectattr("is_best_avg_lap") | first %}
-        {% set least_incidents_driver = event.team_results | selectattr("has_least_incidents") | first %}
-        <div class="team-summary-wrap">
-          <div class="team-summary-row team-summary-row--header">
-            <span>Qual</span>
-            <span>Finish</span>
-            <span>Laps</span>
-            <span>Inc</span>
-            <span>Fastest Lap</span>
-            <span>Best Avg Lap</span>
-            <span>Least Inc</span>
-          </div>
-          <div class="team-summary-row">
-            <span>P{{ event.team_results[0].start_position }}</span>
-            <span>P{{ finish_position_cell(event.team_results[0].start_position, event.team_results[0].finish_position) }}</span>
-            <span>{{ event.team_results | sum(attribute="laps_completed") }}</span>
-            <span>{{ event.team_results | sum(attribute="incidents") }}</span>
-            <span>
-              {% if fastest_lap_driver %}
-                {{ fastest_lap_driver.participants.display_name }}
-                <span class="tower__meta">{{ fastest_lap_driver.fastest_lap_time }}</span>
-              {% else %}
-                —
-              {% endif %}
-            </span>
-            <span>
-              {% if best_avg_lap_driver %}
-                {{ best_avg_lap_driver.participants.display_name }}
-                <span class="tower__meta">{{ best_avg_lap_driver.average_lap_time }}</span>
-              {% else %}
-                —
-              {% endif %}
-            </span>
-            <span>
-              {% if least_incidents_driver %}
-                {{ least_incidents_driver.participants.display_name }}
-                <span class="tower__meta">{{ least_incidents_driver.incidents }}</span>
-              {% else %}
-                —
-              {% endif %}
-            </span>
-          </div>
-        </div>
-
-        <div class="team-results-wrap">
-          <div class="team-results-row team-results-row--header">
-            <span>Driver</span>
-            <span>Laps</span>
-            <span>Inc</span>
-            <span>Fastest Lap</span>
-            <span>Avg Lap</span>
-          </div>
-          {% for r in event.team_results %}
-            <div class="team-results-row">
-              <span>{{ r.participants.display_name }}{% if r.participants.car_number %} <span class="number-badge">#{{ r.participants.car_number }}</span>{% endif %}{{ role_badge(r.participants.role) }}</span>
-              <span>{{ r.laps_completed }}</span>
-              <span>{{ r.incidents }}</span>
-              <span{% if r.is_fastest_lap %} class="team-results-row__fastest-lap"{% endif %}>{{ r.fastest_lap_time or "—" }}</span>
-              <span>{{ r.average_lap_time or "—" }}</span>
-            </div>
-          {% endfor %}
-        </div>
-      </details>
+      {% include "_event_rsvp_widget.html" %}
     {% endif %}
   </div>
 </div>

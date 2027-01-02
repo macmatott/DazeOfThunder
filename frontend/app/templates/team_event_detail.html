@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% from "_macros.html" import track_records_tiles, team_event_results_table %}
+{% block title %}{{ event.title }} — Daze of Thunder{% endblock %}
+{% block main_class %}main--wide{% endblock %}
+{% block content %}
+  {% set track_bg = event.track_background_url %}
+  <div class="ft-hero-wrap">
+    <div class="ft-hero-accent"></div>
+    <div class="ft-hero ft-hero--results{% if track_bg %} ft-hero--has-bg{% endif %}"{% if track_bg %} style="--row-bg: url('{{ track_bg }}')"{% endif %}>
+      <div class="ft-hero__center">
+        <div class="ft-hero__badges">
+          <a href="/schedule"><img src="/static/img/logo.png" alt="Daze of Thunder" class="ft-hero__badge"></a>
+          {% if event.track_image_url %}
+            <div class="ft-hero__badges-divider"></div>
+            <img src="{{ event.track_image_url }}" alt="" class="ft-hero__badge">
+          {% endif %}
+          {% if event.image_url %}
+            <div class="ft-hero__badges-divider"></div>
+            <img src="{{ event.image_url }}" alt="" class="ft-hero__badge">
+          {% endif %}
+        </div>
+        <h1 class="ft-hero__title">
+          <span class="ft-hero__title-rule"></span>
+          <span>{{ event.title }}</span>
+          <span class="ft-hero__title-rule"></span>
+        </h1>
+        <p class="ft-hero__meta">
+          {{ event.track_name }} · {{ event.event_date_display }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-toolbar-row">
+   <div class="results-toolbar">
+    {% include "_team_event_pickers.html" %}
+    <span class="results-toolbar__divider" aria-hidden="true"></span>
+    <nav class="results-jump-nav" aria-label="Jump to section">
+      <a href="#event-participation-preview" class="results-jump-nav__link results-jump-nav__link--teal">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Participation
+      </a>
+      {% if event.team_results %}
+        <a href="#our-results" class="results-jump-nav__link results-jump-nav__link--gold">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>
+          Our Results
+        </a>
+      {% endif %}
+      <a href="#track-details" class="results-jump-nav__link results-jump-nav__link--bronze">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+        Track
+      </a>
+      {% if car_classes %}
+        <a href="#car-classes" class="results-jump-nav__link results-jump-nav__link--green">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 16.5V12l1.8-4.5A2 2 0 0 1 6.7 6.2h10.6a2 2 0 0 1 1.9 1.3L21 12v4.5"/><path d="M3 16.5h18M5 16.5V19M19 16.5V19"/><circle cx="7" cy="16.5" r="1.5"/><circle cx="17" cy="16.5" r="1.5"/></svg>
+          Car Classes
+        </a>
+      {% endif %}
+      <a href="#prior-year-events-results" class="results-jump-nav__link results-jump-nav__link--silver">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>
+        Prior Year
+      </a>
+      <a href="#team-event-records" class="results-jump-nav__link results-jump-nav__link--purple">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3l3.5 7M17 3l-3.5 7"/><circle cx="12" cy="15" r="5.5"/></svg>
+        Records
+      </a>
+    </nav>
+   </div>
+  </div>
+
+  <div class="race-results-grid">
+    <div class="race-results-cell">
+      <h2 class="race-box-heading race-box-heading--teal" id="event-participation-preview">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Event Participation Preview
+      </h2>
+      <div class="tower tower--plain">
+        {% include "_event_rsvp_cards.html" %}
+      </div>
+    </div>
+
+    <div class="race-results-cell" id="track-details">
+      <h2 class="race-box-heading race-box-heading--bronze">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+        Track Details
+      </h2>
+      <div class="tower{% if track_bg %} tower--track-bg{% endif %}"{% if track_bg %} style="--row-bg: url('{{ track_bg }}')"{% endif %}>
+        <div class="track-details__header">
+          {% if event.track_image_url %}<img src="{{ event.track_image_url }}" alt="" class="track-details__logo">{% endif %}
+          {% if event.track_image_url %}<div class="track-details__divider"></div>{% endif %}
+          <div>
+            <div class="track-details__name">{{ event.track_name }}</div>
+          </div>
+        </div>
+
+        <div class="track-details__facts">
+          <div class="stat-card">
+            <div class="stat-card__label">Turns</div>
+            <div class="stat-card__value">{{ track_facts.turns or "—" }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">Lap Distance</div>
+            <div class="stat-card__value">{{ "%.2f"|format(track_facts.lap_distance_mi) ~ " mi" if track_facts.lap_distance_mi else "—" }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">Drivers</div>
+            <div class="stat-card__value">{{ event.rsvps_by_status.signed_up | length }}</div>
+          </div>
+        </div>
+
+        {% if track_facts.map_url %}
+          <div class="track-details__map">
+            <img src="{{ track_facts.map_url }}" alt="{{ event.track_name }} circuit map">
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if car_classes %}
+      <div class="race-results-cell race-results-cell--full" id="car-classes">
+        <h2 class="race-box-heading race-box-heading--green">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 16.5V12l1.8-4.5A2 2 0 0 1 6.7 6.2h10.6a2 2 0 0 1 1.9 1.3L21 12v4.5"/><path d="M3 16.5h18M5 16.5V19M19 16.5V19"/><circle cx="7" cy="16.5" r="1.5"/><circle cx="17" cy="16.5" r="1.5"/></svg>
+          Car Classes
+        </h2>
+        <div class="tower tower--plain">
+          <div class="car-class-grid">
+            {% for car_class in car_classes %}
+              <div class="car-class-card" data-car-class-carousel>
+                <div class="car-class-card__models-window">
+                  <div class="car-class-card__models-track">
+                    {% for model in car_class.models %}
+                      <div class="car-class-card__model"{% if model.image_url %} style="background-image: url('{{ model.image_url }}')"{% endif %}>
+                        <span class="car-class-card__model-scrim"></span>
+                        <div class="car-class-card__name">{{ model.name }}</div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                <div class="car-class-card__label">{{ car_class.name }}</div>
+                {% if car_class.models | length > 1 %}
+                  <button type="button" class="car-class-card__arrow car-class-card__arrow--prev" aria-label="Previous car">‹</button>
+                  <button type="button" class="car-class-card__arrow car-class-card__arrow--next" aria-label="Next car">›</button>
+                  <div class="car-class-card__counter">
+                    <span class="car-class-card__counter-current">1</span> / {{ car_class.models | length }}
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if event.team_results %}
+      <div class="race-results-cell race-results-cell--full" id="our-results">
+        <h2 class="race-box-heading race-box-heading--gold">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>
+          Our Results
+        </h2>
+        <div class="tower">
+          {{ team_event_results_table(event.team_results_by_team) }}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="race-results-cell race-results-cell--full" id="prior-year-events-results">
+      <h2 class="race-box-heading race-box-heading--silver">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M8 11h8M8 15h8M8 19h5"/></svg>
+        Prior Year Event Results
+      </h2>
+      <div class="tower">
+        {% if prior_event and prior_event.team_results %}
+          <div class="prior-season-meta">
+            <span class="prior-season-meta__date">{{ prior_event.session_datetime_display or prior_event.event_date_display }}</span>
+            {% if prior_event.session_split_display or prior_event.session_sof_display %}
+              <span class="prior-season-meta__pills">
+                {% if prior_event.session_split_display %}<span class="prior-season-meta__pill">{{ prior_event.session_split_display }}</span>{% endif %}
+                {% if prior_event.session_sof_display %}<span class="prior-season-meta__pill">{{ prior_event.session_sof_display }}</span>{% endif %}
+              </span>
+            {% endif %}
+          </div>
+          {{ team_event_results_table(prior_event.team_results_by_team) }}
+        {% elif prior_event %}
+          <div class="tower__empty">We raced {{ event.title }} ({{ prior_event.event_date_display }}), but didn't log any results.</div>
+        {% else %}
+          <div class="tower__empty">We haven't raced {{ event.title }} before.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="race-results-cell race-results-cell--full" id="team-event-records">
+      <h2 class="race-box-heading race-box-heading--purple">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 3l3.5 7M17 3l-3.5 7"/><circle cx="12" cy="15" r="5.5"/></svg>
+        Team Event Records
+      </h2>
+      <div class="tower tower--fill">
+        {{ track_records_tiles(track_records, event.track_name) }}
+      </div>
+    </div>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/car_class_carousel.js"></script>
+{% endblock %}

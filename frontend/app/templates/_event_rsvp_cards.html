@@ -1,0 +1,52 @@
+{# The event detail page's Race Participation Preview box — three
+   clickable status cards, same pattern as the Formula Tour results
+   page's _race_rsvp_cards.html. Returned directly by the RSVP POST
+   route when view=cards (hx-target scoped to
+   #event-rsvp-groups-{{ event.id }}), so it must stay self-contained (no
+   base.html deps). Expects event (get_event_with_rsvps' dict:
+   rsvps_by_status/viewer_status/id), can_rsvp (bool) in context. #}
+{% from "_macros.html" import role_badge %}
+{% macro _card(status, label, icon, people, can_rsvp, event) %}
+  {% set modifier = status.replace("_", "-") %}
+  {% set active = event.viewer_status == status %}
+  {% set classes = "event-rsvp-group event-rsvp-group--" ~ modifier ~ (" event-rsvp-group--active" if active else "") %}
+  {% if can_rsvp %}
+    <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-rsvp-groups-{{ event.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="{{ status }}">
+      <input type="hidden" name="view" value="cards">
+      <button type="submit" class="{{ classes }}">
+        <div class="event-rsvp-group__header">
+          {{ icon | safe }}
+          <div class="event-rsvp-group__count">{{ people | length }}</div>
+          <div class="event-rsvp-group__label">{{ label }}</div>
+        </div>
+        {% for p in people %}
+          <div class="event-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
+        {% else %}
+          <div class="event-rsvp-group__empty">No one yet</div>
+        {% endfor %}
+      </button>
+    </form>
+  {% else %}
+    <div class="{{ classes }}">
+      <div class="event-rsvp-group__header">
+        {{ icon | safe }}
+        <div class="event-rsvp-group__count">{{ people | length }}</div>
+        <div class="event-rsvp-group__label">{{ label }}</div>
+      </div>
+      {% for p in people %}
+        <div class="event-rsvp-group__name">{{ p.display_name }}{% if p.car_number %} <span class="number-badge">#{{ p.car_number }}</span>{% endif %}{{ role_badge(p.role) }}</div>
+      {% else %}
+        <div class="event-rsvp-group__empty">No one yet</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endmacro %}
+<div class="event-rsvp-groups" id="event-rsvp-groups-{{ event.id }}">
+  {% set icon_signed_up %}<svg class="event-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>{% endset %}
+  {% set icon_interested %}<svg class="event-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17.2h.01"/></svg>{% endset %}
+  {% set icon_not_interested %}<svg class="event-rsvp-group__icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>{% endset %}
+  {{ _card("signed_up", "Sign Me Up!", icon_signed_up, event.rsvps_by_status.signed_up, can_rsvp, event) }}
+  {{ _card("interested", "Interested", icon_interested, event.rsvps_by_status.interested, can_rsvp, event) }}
+  {{ _card("not_interested", "Not Interested", icon_not_interested, event.rsvps_by_status.not_interested, can_rsvp, event) }}
+</div>

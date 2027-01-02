@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from app.services.iracing_ingest import parse_event_json
-from app.services.team_event_results import _compute_class_standings
+from app.services.team_event_results import _compute_class_standings, group_team_results_by_team
 
 MULTICLASS_TEAM_FIXTURE_PATH = (
     Path(__file__).resolve().parent / "fixtures" / "eventresult-87448524.json"
@@ -77,3 +77,38 @@ def test_compute_class_standings_against_a_real_multiclass_team_race():
     assert standings[james_costlow["iracing_cust_id"]]["finish_position"] == 1
     assert standings[jason_carlin["iracing_cust_id"]]["finish_position"] == 1
     assert standings[daniel_turner["iracing_cust_id"]]["finish_position"] == 1
+
+
+def test_group_team_results_by_team_splits_multiple_crews_in_order():
+    # Starting 2027 a Team Event can field more than one of our own
+    # crews — rows must split into separate groups by team_id, in the
+    # order each team first appears (the already-best-first order
+    # get_team_event_results returns), not grouped/sorted by team_id's
+    # own value.
+    rows = [
+        {"team_id": 5, "team_name": "Daze of Thunder Alpha", "finish_position": 3},
+        {"team_id": 2, "team_name": "Daze of Thunder Beta", "finish_position": 9},
+        {"team_id": 5, "team_name": "Daze of Thunder Alpha", "finish_position": 3},
+        {"team_id": 2, "team_name": "Daze of Thunder Beta", "finish_position": 9},
+    ]
+
+    groups = group_team_results_by_team(rows)
+
+    assert [g["team_name"] for g in groups] == ["Daze of Thunder Alpha", "Daze of Thunder Beta"]
+    assert [len(g["rows"]) for g in groups] == [2, 2]
+
+
+def test_group_team_results_by_team_handles_no_team_concept():
+    # An export with no team concept (team_id/team_name both null, e.g.
+    # a solo-class session) becomes one single untitled group rather
+    # than one group per row.
+    rows = [
+        {"team_id": None, "team_name": None, "finish_position": 1},
+        {"team_id": None, "team_name": None, "finish_position": 2},
+    ]
+
+    groups = group_team_results_by_team(rows)
+
+    assert len(groups) == 1
+    assert groups[0]["team_name"] is None
+    assert len(groups[0]["rows"]) == 2

@@ -1,0 +1,29 @@
+{# The event card's compact RSVP button row — mirrors _race_rsvp_widget.html's
+   layout/format exactly (own class names, own statuses/route). Returned
+   directly by the RSVP POST route when view=buttons (hx-target scoped to
+   #event-rsvp-{{ event.id }}), so it must stay self-contained (no
+   base.html deps), same rule as _team_event_card.html. Expects event
+   (get_event_with_rsvps' dict: viewer_status + id) in context. #}
+<div class="event-rsvp" id="event-rsvp-{{ event.id }}">
+  <div class="event-rsvp__label">Are you racing?</div>
+  <div class="event-rsvp__actions">
+    <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-rsvp-{{ event.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="signed_up">
+      <button type="submit" class="event-rsvp-btn event-rsvp-btn--signed-up{% if event.viewer_status == 'signed_up' %} event-rsvp-btn--active{% endif %}">
+        Sign Me Up!
+      </button>
+    </form>
+    <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-rsvp-{{ event.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="interested">
+      <button type="submit" class="event-rsvp-btn event-rsvp-btn--interested{% if event.viewer_status == 'interested' %} event-rsvp-btn--active{% endif %}">
+        Interested
+      </button>
+    </form>
+    <form hx-post="/schedule/{{ event.id }}/rsvp" hx-target="#event-rsvp-{{ event.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="status" value="not_interested">
+      <button type="submit" class="event-rsvp-btn event-rsvp-btn--not-interested{% if event.viewer_status == 'not_interested' %} event-rsvp-btn--active{% endif %}">
+        Not Interested
+      </button>
+    </form>
+  </div>
+</div>
